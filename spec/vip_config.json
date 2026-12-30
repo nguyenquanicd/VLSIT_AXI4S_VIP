@@ -43,5 +43,20 @@
   "peer_features": "Active and passive UVM stream observation",
   "peer_constraints": "Set the matching typed vif for the monitor or use the driver configuration path. Reconstruct packets by ID and destination using last.",
   "decoder": "Per-stream packet reassembly",
-  "decoder_config": "Set the timeout above the longest packet including interleaved traffic and backpressure."
+  "decoder_config": "Set the timeout above the longest packet including interleaved traffic and backpressure.",
+  "stimulus_classes": [
+    "axi4s_block_seq",
+    "axi4s_packet_seq",
+    "axi4s_single_seq",
+    "axi4s_continuous_seq",
+    "axi4s_sparse_seq",
+    "axi4s_position_seq",
+    "axi4s_capture_seq",
+    "axi4s_error_seq"
+  ],
+  "observed_coverpoints": [
+    "id",
+    "dest"
+  ],
+  "injection": "ILLEGAL_STROBE"
 }

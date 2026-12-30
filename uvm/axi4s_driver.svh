@@ -25,7 +25,13 @@ class axi4s_driver extends uvm_driver #(axi4s_item);
           do cfg.vif.tick(); while(cfg.vif.rst_n!==1);
           fork
             begin
-              if(req.capture)
+              if(req.inj!=axi4s_item::NO_FAULT) begin
+                cfg.vif.idle();
+                req.exp_chk_id=axi4s_chk_pkg::FAULT_ID;
+                cfg.vif.drv_tvalid=1; cfg.vif.drv_tkeep=0; cfg.vif.drv_tstrb=1; cfg.vif.drv_tlast=1;
+                cfg.vif.tick();
+                cfg.vif.idle();
+              end else if(req.capture)
                 cfg.vif.capture_frame(req.words,req.responses,req.status);
               else if(req.extended_mode)
                 cfg.vif.transfer_block(req.opt_id, req.opt_dest, req.opt_user, req.opt_gap,
