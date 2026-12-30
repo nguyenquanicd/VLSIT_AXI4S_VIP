@@ -6,7 +6,7 @@ Use axi4s_wide_source_if #(DW) with the same byte-aligned width on axi4s_respond
 
 ## Integration limits
 
-Use whole data bytes, ID and destination widths 1–32, and positive user width. Existing 32-bit sequences keep their original type.
+Each lane carries a whole byte. Match source and sink parameter values. The original fixed-width UVM agent remains available.
 
 Use the updated sim/axi4s_vip.f from the repository root with UVM compiled first. Additional standalone interfaces and modules require explicit instantiation. The default UVM agent does not automatically enable them. Run standalone tasks only while their pins have no other active driver. Provide external reset and timeout handling.
 
@@ -25,3 +25,8 @@ Design reference — Arm IHI 0051B AXI4-Stream. Development source only. Simulat
 ## Wide UVM stream source with typed sidebands
 
 See the [profile API and configuration](profiles.md). Runtime qualification is deferred.
+
+
+## Back-to-back stream transfers and multiword IDs
+
+See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.

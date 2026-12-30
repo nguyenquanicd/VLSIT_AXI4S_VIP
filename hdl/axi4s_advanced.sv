@@ -30,4 +30,27 @@ interface axi4s_wide_source_if #(parameter int DW=64,IW=8,TW=8,UW=8)(input logic
       if(!ok) return;
     end while(i<payload.size());
   endtask
+// One beat per clock under continuous ready, stable during backpressure.
+  typedef struct packed {
+    logic [DW-1:0] data;
+    logic [DW/8-1:0] keep,strb;
+    logic [IW-1:0] id;
+    logic [TW-1:0] dest;
+    logic [UW-1:0] user;
+    bit last;
+  } stream_beat_t;
+  task automatic send_stream(input stream_beat_t beats[$],output int unsigned accepted);
+    accepted=0;
+    foreach(beats[i]) if((beats[i].strb & ~beats[i].keep)!==0) return;
+    @(negedge clk);
+    foreach(beats[i]) begin
+      if(rst_n!==1) break;
+      {tdata,tkeep,tstrb,tid,tdest,tuser,tlast}=beats[i];
+      tvalid=1;
+      do @(posedge clk); while(tready!==1 && rst_n===1);
+      if(rst_n!==1) break;
+      accepted++; @(negedge clk);
+    end
+    tvalid=0;
+  endtask
 endinterface

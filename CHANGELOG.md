@@ -20,3 +20,8 @@ Parameterized source and sink with packet reassembly. See [integration notes](sp
 ## Wide UVM stream source with typed sidebands
 
 See the [profile API and configuration](spec/profiles.md). Runtime qualification is deferred.
+
+
+## Back-to-back stream transfers and multiword IDs
+
+See the [advanced mode API and configuration](spec/modes.md). Runtime qualification is deferred.

@@ -6,7 +6,7 @@ Create axi4s_profile_pkg::source_agent #(DW,IW,TW,UW). Set vif using a matching 
 
 ## Integration
 
-Use whole data bytes, ID and destination widths 1–32, and positive user width. Existing 32-bit sequences keep their original type.
+Each lane carries a whole byte. Match source and sink parameter values. The original fixed-width UVM agent remains available.
 
 Use sim/axi4s_vip.f from the VIP root with the UVM library available. Instantiate optional interfaces explicitly. Assign one owner per driven signal and provide reset and a testbench timeout.
 
@@ -21,3 +21,8 @@ See [earlier extensions](extensions.md), [responder](responder.md) and [transfer
 ## Status
 
 Design reference — AMBA AXI4-Stream. Runtime qualification is NOT_RUN. Stimulus policies cannot serve as independent RTL DUTs.
+
+
+## Back-to-back stream transfers and multiword IDs
+
+See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.

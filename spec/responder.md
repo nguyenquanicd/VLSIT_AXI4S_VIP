@@ -22,7 +22,7 @@ One ready policy per beat. Request data contains kept bytes. Mask and side carry
 
 ## Limits
 
-Use whole data bytes, ID and destination widths 1–32, and positive user width. Existing 32-bit sequences keep their original type. See [extension API](extensions.md) for details. No qualification results.
+Each lane carries a whole byte. Match source and sink parameter values. The original fixed-width UVM agent remains available. See [extension API](extensions.md) for details. No qualification results.
 
 ## Companion API
 
@@ -39,3 +39,8 @@ Use standalone interface tasks only with the corresponding driver quiescent, res
 ## Wide UVM stream source with typed sidebands
 
 See the [profile API and configuration](profiles.md). Runtime qualification is deferred.
+
+
+## Back-to-back stream transfers and multiword IDs
+
+See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.

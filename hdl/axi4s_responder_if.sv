@@ -3,6 +3,7 @@ package axi4s_responder_pkg;
   timeunit 1ns; timeprecision 1ps;
   class packet;
     bit [63:0] address;
+    logic [31:0] id_words[$],dest_words[$];
     bit [31:0] id,meta,code;
     bit write;
     int unsigned delay_cycles,count;
@@ -36,9 +37,10 @@ interface axi4s_responder_if #(parameter int DW=32,IW=8,TW=8,UW=8) (
     else if(!replies.try_get(p)) p=new();
   endtask
 
+  bit continuous_ready=0;
   packet streams[bit [IW+TW-1:0]];
   bit [IW+TW-1:0] key;
-  initial if(IW<1 || IW>32 || TW<1 || TW>32 || UW<1 || DW<8 || DW%8) $fatal(1,"Invalid AXIS width");
+  initial if(IW<1 || TW<1 || UW<1 || DW<8 || DW%8) $fatal(1,"Invalid AXIS width");
 
   task automatic idle();
     tready=0; streams.delete();
@@ -46,13 +48,20 @@ interface axi4s_responder_if #(parameter int DW=32,IW=8,TW=8,UW=8) (
 
   task automatic respond();
     packet q,r;
-    next_reply(r);
-    repeat(r.delay_cycles) @(negedge clk);
-    @(negedge clk); tready=1;
+    if(!continuous_ready) begin
+      next_reply(r);
+      repeat(r.delay_cycles) @(negedge clk);
+    end
+    if(!continuous_ready || !tready) begin
+      @(negedge clk); tready=1;
+    end
     do @(posedge clk); while(tvalid!==1);
     key={tid,tdest};
     if(!streams.exists(key)) begin
-      q=new(); q.id=tid; q.address=tdest; streams[key]=q;
+      q=new(); q.id=tid; q.address=tdest;
+      for(int j=0;j<IW;j+=32) q.id_words.push_back(tid>>j);
+      for(int j=0;j<TW;j+=32) q.dest_words.push_back(tdest>>j);
+      streams[key]=q;
     end
     q=streams[key]; q.count++;
     for(int k=0;k<DW/8;k+=32) begin
@@ -60,7 +69,7 @@ interface axi4s_responder_if #(parameter int DW=32,IW=8,TW=8,UW=8) (
     end for(int k=0;k<UW;k+=32) q.side.push_back(tuser>>k);
     for(int i=0;i<DW/8;i++) if(tkeep[i]) q.data.push_back(tdata[i*8+:8]);
     if(tlast) begin requests.put(q); streams.delete(key); end
-    @(negedge clk); tready=0;
+    if(!continuous_ready) begin @(negedge clk); tready=0; end
   endtask
 
   task automatic serve();

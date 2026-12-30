@@ -31,7 +31,7 @@ Parameterized stream sink with per-ID/destination interleaved assembly and progr
 
 Use a dedicated responder interface to collect packets independently per TID/TDEST. Do not activate another sink on the same TREADY.
 
-**Current limits** — Use whole data bytes, ID and destination widths 1–32, and positive user width. Existing 32-bit sequences keep their original type.
+**Current limits** — Each lane carries a whole byte. Match source and sink parameter values. The original fixed-width UVM agent remains available.
 
 
 ## Extended profile
@@ -42,3 +42,8 @@ Use a dedicated responder interface to collect packets independently per TID/TDE
 ## Wide UVM stream source with typed sidebands
 
 See the [profile API and configuration](spec/profiles.md). Runtime qualification is deferred.
+
+
+## Back-to-back stream transfers and multiword IDs
+
+See the [advanced mode API and configuration](spec/modes.md). Runtime qualification is deferred.
