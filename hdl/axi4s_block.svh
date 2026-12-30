@@ -31,20 +31,35 @@ task automatic capture_frame(
     output logic [31:0] responses[$],
     output int unsigned status);
 
+  bit [15:0] key;
   status=0; words.delete(); responses.delete();
-  sink_on=1; sink_ready=0;
+  sink_on=1; source_on=0; sink_ready=0;
   forever begin
     repeat(ready_delay) tick();
     sink_ready=1;
-    do sample_edge(); while(tvalid!==1);
-    words.push_back(tdata);
-    responses.push_back({tid,tdest,tuser,tstrb,tkeep});
-    if((tstrb & ~tkeep)!==0 || $isunknown(tlast)) status=2;
-    if(tlast===1) break;
+    do @(mon); while(mon.rst_n===1 && mon.tvalid!==1);
+    if(mon.rst_n!==1) begin status=4; partial_packets.delete(); break; end
+    if($isunknown({mon.tid,mon.tdest})) begin
+      words.push_back(mon.tdata);
+      responses.push_back({mon.tid,mon.tdest,mon.tuser,mon.tstrb,mon.tkeep});
+      status=2; break;
+    end
+    key={mon.tid,mon.tdest};
+    if(!partial_packets.exists(key)) partial_packets[key].status=0;
+    partial_packets[key].data.push_back(mon.tdata);
+    partial_packets[key].side.push_back({key,mon.tuser,mon.tstrb,mon.tkeep});
+    if($isunknown({mon.tkeep,mon.tstrb,mon.tlast}) || (mon.tstrb & ~mon.tkeep)!==0)
+      partial_packets[key].status=2;
+    if(mon.tlast!==0) begin
+      words=partial_packets[key].data;
+      responses=partial_packets[key].side;
+      status=partial_packets[key].status;
+      partial_packets.delete(key);
+      break;
+    end
     tick(); sink_ready=0;
   end
   tick(); sink_ready=0;
-
 endtask
 
 

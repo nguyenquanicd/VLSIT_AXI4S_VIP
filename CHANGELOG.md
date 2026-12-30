@@ -50,3 +50,10 @@ See [sequence classes and monitor coverage](spec/stimulus.md). Runtime qualifica
 ## Sequenced operations
 
 See [multi-step UVM operations](spec/services.md) for command fields and an example.
+
+
+## Interleaved packet capture
+
+In sink mode, each capture returns the first completed ID and destination pair. Other partial packets remain buffered across calls. Maintain one sink owner. Reset or driver cancellation discards the partial sink queues. Sidebands remain aligned with words in responses, from ID and DEST through USER, STRB and KEEP. Unknown routes return one beat with status 2. An unknown LAST terminates its context with error. The monitor expires individual streams and reports bad metadata. Stall checks include all sidebands.
+
+Runtime qualification remains deferred.

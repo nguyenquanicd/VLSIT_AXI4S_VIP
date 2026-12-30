@@ -34,7 +34,15 @@ interface axi4s_if(input logic clk, rst_n);
   task automatic tick(); @(negedge clk); endtask
   task automatic sample_edge(); @(posedge clk); endtask
 
+  typedef struct {
+    logic [31:0] data[$],side[$];
+    int unsigned status;
+  } partial_packet_t;
+  partial_packet_t partial_packets[bit[15:0]];
+  always @(negedge rst_n) partial_packets.delete();
+
   task automatic idle();
+    partial_packets.delete();
     sink_ready=0;
     if(sink_on) return;
     source_on=1;

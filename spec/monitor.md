@@ -35,3 +35,8 @@ See [target behavior](peer_modes.md), [combined transfers](combinations.md), [ad
 ## Status
 
 Design reference — AMBA AXI4-Stream. Runtime qualification is NOT_RUN. Stimulus policies cannot serve as independent RTL DUTs.
+
+
+## Interleaved packet capture
+
+In sink mode, each capture returns the first completed ID and destination pair. Other partial packets remain buffered across calls. Maintain one sink owner. Reset or driver cancellation discards the partial sink queues. Sidebands remain aligned with words in responses, from ID and DEST through USER, STRB and KEEP. Unknown routes return one beat with status 2. An unknown LAST terminates its context with error. The monitor expires individual streams and reports bad metadata. Stall checks include all sidebands.

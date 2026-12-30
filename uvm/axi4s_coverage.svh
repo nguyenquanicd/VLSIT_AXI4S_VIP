@@ -35,8 +35,11 @@ class axi4s_transfer_coverage extends uvm_subscriber #(axi4s_transfer);
     by_length: cross cp_id,span;
     by_dest: cross cp_id,cp_dest;
   endgroup
-  covergroup beats with function sample(logic [3:0] value);
+  covergroup beats with function sample(logic [3:0] value,logic [3:0] strobes);
     option.per_instance=1;
+    data_count: coverpoint $countones(strobes) { bins n[]={[0:4]}; }
+    position_count: coverpoint $countones(value & ~strobes) { bins n[]={[0:4]}; }
+    empty_beat: coverpoint (value==0);
     valid_lanes: coverpoint value { option.auto_bin_max=16; }
   endgroup
   function new(string name,uvm_component parent);
@@ -49,6 +52,6 @@ class axi4s_transfer_coverage extends uvm_subscriber #(axi4s_transfer);
     outcomes.sample(t.aborted_by_reset,t.malformed);
     if(t.aborted_by_reset || t.malformed) return;
     modes.sample(t,t.words.size());
-    foreach(t.keep[i]) beats.sample(t.keep[i]);
+    foreach(t.keep[i]) beats.sample(t.keep[i],t.strobes[i]);
   endfunction
 endclass

@@ -62,5 +62,6 @@
   "service_sequences": [
     "axi4s_routed_packet_seq",
     "axi4s_chain_seq"
-  ]
+  ],
+  "monitor_extension": "Interleaved packet capture"
 }

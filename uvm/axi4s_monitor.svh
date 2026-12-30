@@ -146,7 +146,7 @@ class axi4s_monitor extends uvm_monitor;
       in_reset=0;
       if(cfg.decode_limit && active_items.size() &&
          cycle_count-active_items[0].start_cycle>=cfg.decode_limit)
-        terminate_partial(0,"timeout");
+        expire_pending();
       pkt=axi4s_sample::type_id::create("pkt");
       pkt.stamp=$time;
       pkt.tvalid=cfg.vif.mon.tvalid;
@@ -163,6 +163,22 @@ class axi4s_monitor extends uvm_monitor;
     end
   endtask
   transfer_t streams[bit[15:0]];
+  function void timed_out(transfer_t item);
+    item.malformed=1; item.reason="timeout";
+    publish(item);
+  endfunction
+  function bit expired(transfer_t item);
+    if(item==null) return 0;
+    return cycle_count-item.start_cycle>=cfg.decode_limit;
+  endfunction
+  function void expire_pending();
+    bit [15:0] stale[$];
+    foreach(streams[key]) if(expired(streams[key])) stale.push_back(key);
+    foreach(stale[i]) begin
+      timed_out(streams[stale[i]]);
+      streams.delete(stale[i]);
+    end
+  endfunction
   function void flush_decoder();
     streams.delete();
   endfunction
@@ -171,12 +187,22 @@ class axi4s_monitor extends uvm_monitor;
 
     bit [15:0] key;
     transfer_t item;
-    if(p.tvalid!==1 || p.tready!==1 || $isunknown({p.tid,p.tdest})) return;
+    if(p.tvalid!==1 || p.tready!==1) return;
+    if($isunknown({p.tid,p.tdest})) begin
+      item=begin_transfer("unroutable");
+      item.id=p.tid; item.dest=p.tdest; item.malformed=1; item.reason="unknown route";
+      item.words.push_back(p.tdata); item.keep.push_back(p.tkeep);
+      item.strobes.push_back(p.tstrb); item.users.push_back(p.tuser);
+      publish(item); return;
+    end
     key={p.tid,p.tdest};
     if(!streams.exists(key)) streams[key]=begin_transfer("packet");
     item=streams[key]; item.id=p.tid; item.dest=p.tdest;
     item.words.push_back(p.tdata); item.strobes.push_back(p.tstrb);
     item.keep.push_back(p.tkeep); item.users.push_back(p.tuser);
-    if(p.tlast===1) begin streams.delete(key); publish(item); end
+    if($isunknown({p.tkeep,p.tstrb,p.tlast}) || (p.tstrb & ~p.tkeep)!==0) begin
+      item.malformed=1; item.reason="invalid byte qualifiers or TLAST";
+    end
+    if(p.tlast!==0) begin streams.delete(key); publish(item); end
   endfunction
 endclass
