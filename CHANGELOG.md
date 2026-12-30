@@ -5,3 +5,8 @@ Initial unverified initiator and pin monitor preview.
 ## Unreleased block API
 
 Multi-beat source packets, TKEEP/TSTRB, byte validity, TID/TDEST/TUSER and backpressure. Verification deferred.
+
+
+## Responder extension
+
+Parameterized stream sink with per-ID/destination interleaved assembly and programmable backpressure. [Integration and limitations](spec/responder.md). Verification deferred.

@@ -15,9 +15,16 @@ One packet per request. Each masks entry is {TSTRB[3:0],TKEEP[3:0]}, default FF.
 
 Status 0 indicates task completion, 1 rejects an invalid option or length, 2 reports a bus or frame error, 3 reports busy or arbitration loss, and 4 reports reset or watchdog expiry. Inspect responses and words after the sequence finishes. A partial result following reset is invalid. Increase cfg.max_cycles for long transfers.
 
-Deferred scope — Fixed 32-bit datapath, no interleaved stream reassembly. This is an unqualified source extension. Pin samples are available through monitor.samples. They do not constitute a protocol decoder or compliance evidence.
+The initial single-role scope is extended below. This is an unqualified source extension. Pin samples are available through monitor.samples. They do not constitute a protocol decoder or compliance evidence.
 
 
 ## Frame capture
 
 Set transaction.capture to 1. It takes priority over extended_mode. Set cfg.sink_mode=1 before build. Use a dedicated sink interface instance. Connect incoming payload and control pins with continuous assignments and leave the external TREADY driver disconnected. Set ready_delay on the interface before capture. Each response packs TID, TDEST, TUSER, TSTRB and TKEEP. TREADY stays low between packets.
+
+
+## Updated scope
+
+Parameterized sink with interleaved packet reconstruction. Use a dedicated responder interface to collect packets independently per TID/TDEST. Do not activate another sink on the same TREADY.
+
+Initiator remains 32-bit. Sink supports byte multiples through 256 bits. See [responder usage](responder.md).

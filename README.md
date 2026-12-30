@@ -2,7 +2,7 @@
 
 **Development preview · NOT_RUN · no approved gates**
 
-Multi-beat source packets, TKEEP/TSTRB, byte validity, TID/TDEST/TUSER and backpressure, active packet sink with configurable ready delay. Deferred scope includes Fixed 32-bit datapath, no interleaved stream reassembly.
+Multi-beat source packets, TKEEP/TSTRB, byte validity, TID/TDEST/TUSER and backpressure, active packet sink with configurable ready delay. See [current limits](spec/responder.md).
 
 [Draft contract](spec/axi4s_vip_spec.md) · [Interface and transfer task](hdl/axi4s_if.sv) · [Active example](examples/quickstart/axi4s_quickstart.sv) · [Passive example](examples/passive/axi4s_passive.sv)
 
@@ -22,3 +22,13 @@ The preview configuration documents the source interface. It has not been approv
 ## Frame capture
 
 Set transaction.capture to 1. It takes priority over extended_mode. Set cfg.sink_mode=1 before build. Use a dedicated sink interface instance. Connect incoming payload and control pins with continuous assignments and leave the external TREADY driver disconnected. Set ready_delay on the interface before capture. Each response packs TID, TDEST, TUSER, TSTRB and TKEEP. TREADY stays low between packets.
+
+
+## Responder extension
+
+Parameterized stream sink with per-ID/destination interleaved assembly and programmable backpressure. [Integration and limitations](spec/responder.md). Verification deferred.
+
+
+Use a dedicated responder interface to collect packets independently per TID/TDEST. Do not activate another sink on the same TREADY.
+
+**Current limits** — Initiator remains 32-bit. Sink supports byte multiples through 256 bits.

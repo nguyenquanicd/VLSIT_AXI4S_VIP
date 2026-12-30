@@ -9,4 +9,5 @@ package axi4s_vip_pkg;
   `include "axi4s_coverage.svh"
   `include "axi4s_agent.svh"
   `include "axi4s_seq.svh"
+  `include "axi4s_responder.svh"
 endpackage
