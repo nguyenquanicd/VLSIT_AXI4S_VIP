@@ -30,3 +30,8 @@ See the [advanced mode API and configuration](spec/modes.md). Runtime qualificat
 ## UVM multi-beat streaming with per-beat routing
 
 See the [combined mode API](spec/combinations.md). Runtime qualification is deferred.
+
+
+## Active and passive UVM stream observation
+
+See the [peer and monitor API](spec/peer_modes.md). Runtime qualification is deferred.

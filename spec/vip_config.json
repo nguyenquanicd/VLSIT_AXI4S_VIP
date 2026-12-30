@@ -39,5 +39,7 @@
   "extensions": "Parameterized source and sink with packet reassembly",
   "profile": "Wide UVM stream source with typed sidebands",
   "advanced_modes": "Back-to-back stream transfers and multiword IDs",
-  "combinations": "UVM multi-beat streaming with per-beat routing"
+  "combinations": "UVM multi-beat streaming with per-beat routing",
+  "peer_features": "Active and passive UVM stream observation",
+  "peer_constraints": "Set the matching typed vif for the monitor or use the driver configuration path. Reconstruct packets by ID and destination using last."
 }

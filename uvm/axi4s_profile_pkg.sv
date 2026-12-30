@@ -85,6 +85,37 @@ package axi4s_profile_pkg;
     endtask
   endclass
 
+  class transfer_monitor #(int DW=64,IW=8,TW=8,UW=8) extends uvm_monitor;
+    typedef transfer_monitor #(DW,IW,TW,UW) self_t;
+    `uvm_component_param_utils(self_t)
+    typedef virtual axi4s_wide_source_if #(DW,IW,TW,UW) vif_t;
+    typedef transfer_item #(DW,IW,TW,UW) item_t;
+    uvm_analysis_port #(item_t) observed;
+    vif_t bus;
+    function new(string name,uvm_component parent);
+      super.new(name,parent); observed=new("observed",this);
+    endfunction
+    function void build_phase(uvm_phase phase);
+      super.build_phase(phase);
+      if(!uvm_config_db #(vif_t)::get(this,"","vif",bus) &&
+         !uvm_config_db #(vif_t)::get(get_parent(),"driver","vif",bus))
+        `uvm_fatal("PROFILE","Missing monitor interface")
+    endfunction
+    task run_phase(uvm_phase phase);
+      forever begin
+        item_t item;
+        @(posedge bus.clk);
+        if(bus.rst_n!==1 || !(bus.tvalid===1 && bus.tready===1)) continue;
+        item=item_t::type_id::create("sample");
+        item.id=bus.tid; item.dest=bus.tdest; item.user=bus.tuser;
+        item.data=bus.tdata; item.strb=bus.tstrb; item.keep=bus.tkeep;
+        item.last=bus.tlast; item.accepted_count=1;
+        item.status=(bus.tstrb & ~bus.tkeep)!==0;
+        observed.write(item);
+      end
+    endtask
+  endclass
+
   class source_agent #(int DW=64,IW=8,TW=8,UW=8) extends uvm_agent;
     typedef source_agent #(DW,IW,TW,UW) self_t;
     `uvm_component_param_utils(self_t)
@@ -92,11 +123,14 @@ package axi4s_profile_pkg;
     typedef source_driver #(DW,IW,TW,UW) driver_t;
     sequencer_t sequencer;
     driver_t driver;
+    typedef transfer_monitor #(DW,IW,TW,UW) monitor_t;
+    monitor_t monitor;
     function new(string name,uvm_component parent);
       super.new(name,parent);
     endfunction
     function void build_phase(uvm_phase phase);
       super.build_phase(phase);
+      monitor=monitor_t::type_id::create("monitor",this);
       if(get_is_active()==UVM_ACTIVE) begin
         sequencer=sequencer_t::type_id::create("sequencer",this);
         driver=driver_t::type_id::create("driver",this);

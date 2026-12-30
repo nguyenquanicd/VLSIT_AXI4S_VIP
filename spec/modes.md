@@ -25,3 +25,8 @@ Design reference — AMBA AXI4-Stream. Runtime qualification is NOT_RUN. Stimulu
 ## UVM multi-beat streaming with per-beat routing
 
 See the [combined mode API](combinations.md). Runtime qualification is deferred.
+
+
+## Active and passive UVM stream observation
+
+See the [peer and monitor API](peer_modes.md). Runtime qualification is deferred.
