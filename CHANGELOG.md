@@ -71,3 +71,8 @@ See [response policy and reset behavior](spec/responder.md).
 DW, IW, TW and UW specialize the sink interface. The typed post_key argument has IW+TW bits. With route_delays enabled, concatenate TID and TDEST without truncation. Use id_words and dest_words for the complete route in observations. The example route is 72 bits. The wide source is in axi4s_profile_pkg.
 
 See [interface types and example](spec/typed_uvm.md).
+
+
+## Stream width conversion
+
+See [byte ordering, USER layout and partial transfers](spec/width_adapter.md).

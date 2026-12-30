@@ -19,3 +19,8 @@ See [combined transfers](combinations.md), [advanced modes](modes.md), [profile 
 ## Status
 
 Design reference — AMBA AXI4-Stream. Runtime qualification is NOT_RUN. Stimulus policies cannot serve as independent RTL DUTs.
+
+
+## Stream width conversion
+
+See [byte ordering, USER layout and partial transfers](width_adapter.md).

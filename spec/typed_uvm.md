@@ -17,3 +17,8 @@ endfunction
 ~~~
 
 The example is a compilation reference. Runtime qualification is deferred.
+
+
+## Stream width conversion
+
+See [byte ordering, USER layout and partial transfers](width_adapter.md).

@@ -7,6 +7,19 @@ package axi4s_responder_pkg;
     bit needs_reply;
     bit [63:0] address;
     logic [31:0] id_words[$],dest_words[$];
+    logic byte_strobe[$];
+    int unsigned byte_beat[$],byte_lane[$],user_bits_per_byte;
+    logic [31:0] byte_user[$];
+    function automatic bit user_of_byte(input int unsigned index,
+                                         output logic [31:0] chunks[$]);
+      int unsigned stride;
+      chunks.delete();
+      if(!user_bits_per_byte || index>=data.size()) return 0;
+      stride=(user_bits_per_byte-1)/32+1;
+      if(byte_user.size()<(index+1)*stride) return 0;
+      for(int j=0;j<stride;j++) chunks.push_back(byte_user[index*stride+j]);
+      return 1;
+    endfunction
     bit [31:0] id,meta,code;
     bit write;
     int unsigned delay_cycles,count;
@@ -56,6 +69,7 @@ interface axi4s_responder_if #(parameter int DW=32,IW=8,TW=8,UW=8) (
   endtask
 
   bit continuous_ready=0,route_delays=0;
+  bit per_byte_user=0;
   packet streams[bit [IW+TW-1:0]];
   bit [IW+TW-1:0] key;
   initial if(IW<1 || TW<1 || UW<1 || DW<8 || DW%8) $fatal(1,"Invalid AXIS width");
@@ -85,6 +99,8 @@ interface axi4s_responder_if #(parameter int DW=32,IW=8,TW=8,UW=8) (
     key={tid,tdest};
     if(!streams.exists(key)) begin
       q=new(); q.id=tid; q.address=tdest;
+      if(per_byte_user && UW%(DW/8)) $fatal(1,"TUSER must divide into equal lane fields");
+      q.user_bits_per_byte=per_byte_user?UW/(DW/8):UW;
       for(int j=0;j<IW;j+=32) q.id_words.push_back(tid>>j);
       for(int j=0;j<TW;j+=32) q.dest_words.push_back(tdest>>j);
       streams[key]=q;
@@ -93,7 +109,20 @@ interface axi4s_responder_if #(parameter int DW=32,IW=8,TW=8,UW=8) (
     for(int k=0;k<DW/8;k+=32) begin
       q.mask.push_back(tkeep>>k); q.side.push_back(tstrb>>k);
     end for(int k=0;k<UW;k+=32) q.side.push_back(tuser>>k);
-    for(int i=0;i<DW/8;i++) if(tkeep[i]) q.data.push_back(tdata[i*8+:8]);
+    for(int i=0;i<DW/8;i++) if(tkeep[i]) begin
+      int first;
+      first=q.user_bits_per_byte==UW?0:i*q.user_bits_per_byte;
+      q.data.push_back(tdata[i*8+:8]);
+      q.byte_strobe.push_back(tstrb[i]);
+      q.byte_beat.push_back(q.count-1);
+      q.byte_lane.push_back(i);
+      for(int j=0;j<q.user_bits_per_byte;j+=32) begin
+        logic [31:0] part;
+        part=0;
+        for(int k=0;k<32 && j+k<q.user_bits_per_byte;k++) part[k]=tuser[first+j+k];
+        q.byte_user.push_back(part);
+      end
+    end
     if($isunknown({tlast,tkeep,tstrb}) || (tstrb & ~tkeep)!==0) q.code=2;
     if(tlast!==0) begin notify_request(q); streams.delete(key); end
     if(!continuous_ready) begin @(negedge clk); tready=0; end

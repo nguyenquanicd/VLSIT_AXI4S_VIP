@@ -22,7 +22,7 @@ One ready policy per beat. Request data contains kept bytes. Mask and side carry
 
 ## Limits
 
-Use matching byte-aligned widths on source and sink. Size the UVM watchdog for the entire stream including stalls. See [extension API](extensions.md) for details. No qualification results.
+Use axi4s_width_adapter for different byte-aligned widths on one clock. Match USER mapping on each side. Size the UVM watchdog for the entire stream including stalls. See [extension API](extensions.md) for details. No qualification results.
 
 ## Companion API
 
@@ -72,3 +72,8 @@ Each observation is a packet snapshot with a monotonically increasing ticket and
 DW, IW, TW and UW specialize the sink interface. The typed post_key argument has IW+TW bits. With route_delays enabled, concatenate TID and TDEST without truncation. Use id_words and dest_words for the complete route in observations. The example route is 72 bits. The wide source is in axi4s_profile_pkg.
 
 See [interface types and example](typed_uvm.md).
+
+
+## Stream width conversion
+
+See [byte ordering, USER layout and partial transfers](width_adapter.md).

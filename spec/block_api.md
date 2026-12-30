@@ -27,7 +27,7 @@ Set transaction.capture to 1. It takes priority over extended_mode. Set cfg.sink
 
 Parameterized sink with interleaved packet reconstruction. Use a dedicated responder interface to collect packets independently per TID/TDEST. Do not activate another sink on the same TREADY.
 
-Use matching byte-aligned widths on source and sink. Size the UVM watchdog for the entire stream including stalls. See [responder usage](responder.md).
+Use axi4s_width_adapter for different byte-aligned widths on one clock. Match USER mapping on each side. Size the UVM watchdog for the entire stream including stalls. See [responder usage](responder.md).
 
 
 ## Extended profile

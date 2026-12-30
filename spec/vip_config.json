@@ -3,7 +3,7 @@
   "tag": "axi4s",
   "protocol": "AXI4-Stream",
   "scope": "Multi-beat source packets, TKEEP/TSTRB, byte validity, TID/TDEST/TUSER and backpressure, active packet sink with configurable ready delay",
-  "deferred": "Use matching byte-aligned widths on source and sink. Size the UVM watchdog for the entire stream including stalls.",
+  "deferred": "Use axi4s_width_adapter for different byte-aligned widths on one clock. Match USER mapping on each side. Size the UVM watchdog for the entire stream including stalls.",
   "outputs": {
     "tvalid": 1,
     "tdata": 32,
@@ -65,5 +65,7 @@
   ],
   "monitor_extension": "Interleaved packet capture",
   "responder_api": "post_key",
-  "responder_policy": "Per-route backpressure"
+  "responder_policy": "Per-route backpressure",
+  "width_adapter": "axi4s_width_adapter",
+  "transaction_converter": "axi4s_profile_pkg::width_converter"
 }

@@ -26,3 +26,8 @@ Each service uses the existing active driver's hooks and watchdog. Configure all
 
 
 Runtime qualification remains deferred.
+
+
+## Stream width conversion
+
+See [byte ordering, USER layout and partial transfers](width_adapter.md).

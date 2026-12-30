@@ -179,4 +179,30 @@ package axi4s_profile_pkg;
       if(driver!=null) driver.seq_item_port.connect(sequencer.seq_item_export);
     endfunction
   endclass
+
+  class width_converter #(int SDW=32,MDW=64,IW=8,TW=8,U=1,bit PER_BYTE=0,COMPACT=1);
+    typedef transfer_item #(SDW,IW,TW,(PER_BYTE?SDW/8:1)*U) src_t;
+    typedef transfer_item #(MDW,IW,TW,(PER_BYTE?MDW/8:1)*U) dst_t;
+    typedef axi4s_packing_pkg::repacker #(SDW/8,MDW/8,IW,TW,U,PER_BYTE,COMPACT) packing_t;
+    static function bit convert(input src_t source,output dst_t converted);
+      packing_t state;
+      packing_t::beat_t b;
+      src_t::beat_t incoming[$];
+      converted=null;
+      if(source==null || SDW<8 || SDW%8 || MDW<8 || MDW%8 ||
+         IW<1 || TW<1 || U<1) return 0;
+      state=new();
+      incoming=source.stream;
+      if(!incoming.size()) incoming.push_back({source.data,source.keep,source.strb,
+                                               source.id,source.dest,source.user,source.last});
+      foreach(incoming[i]) begin
+        if(!state.push(incoming[i].data,incoming[i].keep,incoming[i].strb,
+                       incoming[i].id,incoming[i].dest,incoming[i].user,incoming[i].last))
+          return 0;
+      end
+      converted=new("converted");
+      while(state.pop(1,b)) converted.stream.push_back(b);
+      return 1;
+    endfunction
+  endclass
 endpackage

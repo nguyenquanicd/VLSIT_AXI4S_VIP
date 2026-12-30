@@ -6,7 +6,7 @@ Populate transfer_item.stream with packed beat_t records. The profile driver sen
 
 ## Integration
 
-Use matching byte-aligned widths on source and sink. Size the UVM watchdog for the entire stream including stalls.
+Use axi4s_width_adapter for different byte-aligned widths on one clock. Match USER mapping on each side. Size the UVM watchdog for the entire stream including stalls.
 
 Use sim/axi4s_vip.f from the VIP root with the UVM library available. Instantiate optional interfaces explicitly. Assign one owner per driven signal and provide reset and a testbench timeout.
 
