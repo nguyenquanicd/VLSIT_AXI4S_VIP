@@ -7,4 +7,5 @@ hdl/axi4s_if.sv
 hdl/axi4s_responder_if.sv
 hdl/axi4s_advanced.sv
 uvm/axi4s_vip_pkg.sv
+uvm/axi4s_profile_pkg.sv
 examples/passive/axi4s_passive.sv

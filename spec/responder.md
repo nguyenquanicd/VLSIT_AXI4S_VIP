@@ -22,7 +22,7 @@ One ready policy per beat. Request data contains kept bytes. Mask and side carry
 
 ## Limits
 
-The standalone datapath requires DW divisible by 8. The original UVM transaction API stays 32-bit. TID, TDEST and TUSER are eight bits. See [extension API](extensions.md) for details. No qualification results.
+Use whole data bytes, ID and destination widths 1–32, and positive user width. Existing 32-bit sequences keep their original type. See [extension API](extensions.md) for details. No qualification results.
 
 ## Companion API
 
@@ -34,3 +34,8 @@ Use standalone interface tasks only with the corresponding driver quiescent, res
 ## Extended profile
 
 [Parameterized source and sink with packet reassembly](extensions.md). The extended profile documents optional modes beyond the baseline above. Verification is deferred.
+
+
+## Wide UVM stream source with typed sidebands
+
+See the [profile API and configuration](profiles.md). Runtime qualification is deferred.

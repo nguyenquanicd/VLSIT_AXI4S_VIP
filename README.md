@@ -31,9 +31,14 @@ Parameterized stream sink with per-ID/destination interleaved assembly and progr
 
 Use a dedicated responder interface to collect packets independently per TID/TDEST. Do not activate another sink on the same TREADY.
 
-**Current limits** — The standalone datapath requires DW divisible by 8. The original UVM transaction API stays 32-bit. TID, TDEST and TUSER are eight bits.
+**Current limits** — Use whole data bytes, ID and destination widths 1–32, and positive user width. Existing 32-bit sequences keep their original type.
 
 
 ## Extended profile
 
 [Parameterized source and sink with packet reassembly](spec/extensions.md). The extended profile documents optional modes beyond the baseline above. Verification is deferred.
+
+
+## Wide UVM stream source with typed sidebands
+
+See the [profile API and configuration](spec/profiles.md). Runtime qualification is deferred.

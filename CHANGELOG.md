@@ -15,3 +15,8 @@ Parameterized stream sink with per-ID/destination interleaved assembly and progr
 ## Unreleased extended profile
 
 Parameterized source and sink with packet reassembly. See [integration notes](spec/extensions.md).
+
+
+## Wide UVM stream source with typed sidebands
+
+See the [profile API and configuration](spec/profiles.md). Runtime qualification is deferred.

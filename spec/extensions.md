@@ -6,7 +6,7 @@ Use axi4s_wide_source_if #(DW) with the same byte-aligned width on axi4s_respond
 
 ## Integration limits
 
-The standalone datapath requires DW divisible by 8. The original UVM transaction API stays 32-bit. TID, TDEST and TUSER are eight bits.
+Use whole data bytes, ID and destination widths 1–32, and positive user width. Existing 32-bit sequences keep their original type.
 
 Use the updated sim/axi4s_vip.f from the repository root with UVM compiled first. Additional standalone interfaces and modules require explicit instantiation. The default UVM agent does not automatically enable them. Run standalone tasks only while their pins have no other active driver. Provide external reset and timeout handling.
 
@@ -20,3 +20,8 @@ Use the updated sim/axi4s_vip.f from the repository root with UVM compiled first
 ## Reference and evidence
 
 Design reference — Arm IHI 0051B AXI4-Stream. Development source only. Simulation, conformance, coverage, mutation and independent RTL qualification are NOT_RUN. Never substitute these stimulus utilities for a separately sourced RTL DUT.
+
+
+## Wide UVM stream source with typed sidebands
+
+See the [profile API and configuration](profiles.md). Runtime qualification is deferred.

@@ -19,10 +19,10 @@ package axi4s_responder_pkg;
   endclass
 endpackage
 
-interface axi4s_responder_if #(parameter int DW=32) (
+interface axi4s_responder_if #(parameter int DW=32,IW=8,TW=8,UW=8) (
   input logic clk,rst_n,
   input logic tvalid,tlast,input logic [DW-1:0] tdata,
-  input logic [DW/8-1:0] tkeep,tstrb,input logic [7:0] tid,tdest,tuser,output logic tready
+  input logic [DW/8-1:0] tkeep,tstrb,input logic [IW-1:0] tid,input logic [TW-1:0] tdest,input logic [UW-1:0] tuser,output logic tready
 );
   timeunit 1ns; timeprecision 1ps;
   import axi4s_responder_pkg::*;
@@ -36,9 +36,9 @@ interface axi4s_responder_if #(parameter int DW=32) (
     else if(!replies.try_get(p)) p=new();
   endtask
 
-  packet streams[bit [15:0]];
-  bit [15:0] key;
-  initial if(DW<8 || DW%8) $fatal(1,"Invalid AXIS width");
+  packet streams[bit [IW+TW-1:0]];
+  bit [IW+TW-1:0] key;
+  initial if(IW<1 || IW>32 || TW<1 || TW>32 || UW<1 || DW<8 || DW%8) $fatal(1,"Invalid AXIS width");
 
   task automatic idle();
     tready=0; streams.delete();
@@ -57,7 +57,7 @@ interface axi4s_responder_if #(parameter int DW=32) (
     q=streams[key]; q.count++;
     for(int k=0;k<DW/8;k+=32) begin
       q.mask.push_back(tkeep>>k); q.side.push_back(tstrb>>k);
-    end q.side.push_back(tuser);
+    end for(int k=0;k<UW;k+=32) q.side.push_back(tuser>>k);
     for(int i=0;i<DW/8;i++) if(tkeep[i]) q.data.push_back(tdata[i*8+:8]);
     if(tlast) begin requests.put(q); streams.delete(key); end
     @(negedge clk); tready=0;
