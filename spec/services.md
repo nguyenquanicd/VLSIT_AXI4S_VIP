@@ -31,3 +31,7 @@ Runtime qualification remains deferred.
 ## Stream width conversion
 
 See [byte ordering, USER layout and partial transfers](width_adapter.md).
+
+## Switch configuration
+
+See [compact ID mapping and independent output scheduling](switch_ids.md) for restricted source ranges, inverse lookup and multicast queue behavior.

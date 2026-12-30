@@ -88,3 +88,7 @@ See [route scheduling and complete or interrupted packet capture](routes.md).
 ## Stream switching
 
 See [routing and null transfers](switch.md) for independent output arbitration, multicast delivery, null suppression and empty terminator folding.
+
+## Switch configuration
+
+See [compact ID mapping and independent output scheduling](switch_ids.md) for restricted source ranges, inverse lookup and multicast queue behavior.

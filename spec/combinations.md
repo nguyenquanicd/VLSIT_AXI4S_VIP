@@ -28,3 +28,7 @@ See the [peer and monitor API](peer_modes.md). Runtime qualification is deferred
 ## Wide stream interleaving
 
 See [route scheduling and complete or interrupted packet capture](routes.md).
+
+## Switch configuration
+
+See [compact ID mapping and independent output scheduling](switch_ids.md) for restricted source ranges, inverse lookup and multicast queue behavior.

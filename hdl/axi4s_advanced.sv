@@ -297,7 +297,11 @@ module axi4s_switch #(
   parameter logic [TW-1:0] BASE[NM]='{default:'0},
   parameter logic [TW-1:0] MASK[NM]='{default:'0},
   parameter bit MULTICAST=0,
-  localparam int MW=IW+$clog2(NS)
+  parameter int MW=IW+$clog2(NS),
+  parameter bit MAP_IDS=0,OUTPUT_BYPASS=0,
+  parameter logic [IW-1:0] ID_FIRST[NS]='{default:'0},
+  parameter logic [IW-1:0] ID_LAST[NS]='{default:'1},
+  parameter logic [MW-1:0] ID_BASE[NS]='{default:'0}
 )(
   input logic clk,rst_n,
   input logic [NS-1:0] s_valid,s_last,
@@ -325,19 +329,65 @@ module axi4s_switch #(
     logic [UW-1:0] user;
     logic last;
   } beat_t;
+  // Widen before subtraction and addition so a translated interval
+  // cannot wrap silently, including for IDs wider than a host integer.
+  localparam int CALC_W=(IW>MW?IW:MW)+1;
+  function automatic logic [CALC_W-1:0] translated(
+      input int port_index,input logic [IW-1:0] tid);
+    return CALC_W'(ID_BASE[port_index])+
+           (CALC_W'(tid)-CALC_W'(ID_FIRST[port_index]));
+  endfunction
+  function automatic logic [MW-1:0] output_id(
+      input int port_index,input logic [IW-1:0] tid);
+    if(MAP_IDS) return MW'(translated(port_index,tid));
+    return MW'({port_index,tid});
+  endfunction
+  function automatic bit decode_id(input logic [MW-1:0] observed_id,
+      output int unsigned source_index,output logic [IW-1:0] original_id);
+    source_index='1; original_id='x;
+    if($isunknown(observed_id)) return 0;
+    if(!MAP_IDS) begin
+      if((observed_id>>IW)>=NS) return 0;
+      source_index=observed_id>>IW;
+      original_id=IW'(observed_id);
+      return 1;
+    end
+    for(int i=0;i<NS;i++) begin
+      if(observed_id>=ID_BASE[i] &&
+         CALC_W'(observed_id)<=translated(i,ID_LAST[i])) begin
+        source_index=i;
+        original_id=ID_FIRST[i]+IW'(observed_id-ID_BASE[i]);
+        return 1;
+      end
+    end
+    return 0;
+  endfunction
   beat_t fifo[NS][DEPTH];
   bit [NM-1:0] owed[NS][DEPTH];
   int unsigned head[NS],tail[NS],used[NS],cursor[NM];
   initial begin
     if(NS<1 || NM<1 || DW<8 || DW%8 || IW<1 || TW<1 || UW<1 || DEPTH<1)
       $fatal(1,"Invalid stream switch geometry");
+    if(MW<1 || (!MAP_IDS && MW<IW+$clog2(NS)))
+      $fatal(1,"Output ID cannot encode all sources");
+    if(MAP_IDS) for(int i=0;i<NS;i++) begin
+      if($isunknown({ID_FIRST[i],ID_LAST[i],ID_BASE[i]}) || ID_FIRST[i]>ID_LAST[i] ||
+         (translated(i,ID_LAST[i])>>MW)!=0)
+        $fatal(1,"Invalid stream ID range on input %0d",i);
+      for(int k=0;k<i;k++) begin
+        if(CALC_W'(ID_BASE[i])<=translated(k,ID_LAST[k]) &&
+           CALC_W'(ID_BASE[k])<=translated(i,ID_LAST[i]))
+          $fatal(1,"Stream ID ranges overlap on inputs %0d and %0d",i,k);
+      end
+    end
     for(int j=0;j<NM;j++) if($isunknown({BASE[j],MASK[j]}))
       $fatal(1,"Unknown stream switch mapping");
   end
   for(genvar i=0;i<NS;i++) assign s_ready[i]=rst_n && used[i]<DEPTH;
 
   always @(posedge clk or negedge rst_n) begin
-    bit [NM-1:0] remaining[NS],targets;
+    bit [NM-1:0] remaining[NS][DEPTH],targets;
+    int slot,offset,retained,insert_at;
     bit push,pop;
     int src;
     if(rst_n!==1) begin
@@ -347,41 +397,68 @@ module axi4s_switch #(
       foreach(cursor[j]) cursor[j]<=0;
       foreach(used[i]) begin head[i]<=0; tail[i]<=0; used[i]<=0; end
     end else begin
-      foreach(used[i]) remaining[i]=used[i]?owed[i][head[i]]:'0;
+      // Each output sees its own ordered subsequence of each input.
+      // Clear a recipient bit only when that output accepts a copy.
+      foreach(used[i]) for(int k=0;k<used[i];k++) begin
+        slot=(head[i]+k)%DEPTH;
+        remaining[i][slot]=owed[i][slot];
+      end
       // Arbitrate only when a new beat may enter the output register.
       foreach(cursor[j]) if(!m_valid[j] || m_ready[j]===1) begin
         m_valid[j]<=0;
         for(int n=0;n<NS;n++) begin
           src=(cursor[j]+n)%NS;
-          if(!remaining[src][j]) continue;
+          offset=0;
+          while(offset<used[src]) begin
+            slot=(head[src]+offset)%DEPTH;
+            if(remaining[src][slot][j] || !OUTPUT_BYPASS) break;
+            offset++;
+          end
+          if(offset>=used[src]) continue;
+          if(!remaining[src][slot][j]) continue;
           {m_data[j],m_keep[j],m_strb[j],m_id[j],m_dest[j],m_user[j],m_last[j]}
-            <=fifo[src][head[src]];
+            <=fifo[src][slot];
           m_valid[j]<=1; cursor[j]<=(src+1)%NS;
-          remaining[src][j]=0;
+          remaining[src][slot][j]=0;
           break;
         end
       end
       foreach(used[i]) begin
-        pop=used[i]!=0 && !remaining[i];
-        if(pop) head[i]<=(head[i]+1)%DEPTH;
-        else if(used[i]) owed[i][head[i]]<=remaining[i];
+        pop=used[i]!=0 && !remaining[i][head[i]];
+        insert_at=tail[i]; retained=0;
+        if(OUTPUT_BYPASS) begin
+          // Stable compaction removes fully delivered beats behind a
+          // stalled head. All RHS reads precede the nonblocking updates.
+          for(int k=0;k<used[i];k++) begin
+            if(!remaining[i][k]) continue;
+            if(retained!=k) fifo[i][retained]<=fifo[i][k];
+            owed[i][retained]<=remaining[i][k];
+            retained++;
+          end
+          insert_at=retained;
+        end else begin
+          if(pop) head[i]<=(head[i]+1)%DEPTH;
+          else if(used[i]) owed[i][head[i]]<=remaining[i][head[i]];
+        end
         push=0;
         if(s_valid[i]===1 && s_ready[i]===1) begin
           for(int j=0;j<NM;j++)
             targets[j]=(s_dest[i]&MASK[j])==(BASE[j]&MASK[j]);
           if($isunknown({s_id[i],s_dest[i],s_last[i],s_keep[i],s_strb[i]}) ||
              (s_strb[i]&~s_keep[i])!==0) malformed[i]<=1;
-          else if(!targets) unmapped[i]<=1;
+          else if(!targets || (MAP_IDS &&
+                  (s_id[i]<ID_FIRST[i] || s_id[i]>ID_LAST[i]))) unmapped[i]<=1;
           else if(!MULTICAST && !$onehot(targets)) ambiguous[i]<=1;
           else begin
             push=1;
-            fifo[i][tail[i]]<={s_data[i],s_keep[i],s_strb[i],MW'({i,s_id[i]}),
+            fifo[i][insert_at]<={s_data[i],s_keep[i],s_strb[i],output_id(i,s_id[i]),
                                 s_dest[i],s_user[i],s_last[i]};
-            owed[i][tail[i]]<=targets;
-            tail[i]<=(tail[i]+1)%DEPTH;
+            owed[i][insert_at]<=targets;
+            if(!OUTPUT_BYPASS) tail[i]<=(tail[i]+1)%DEPTH;
           end
         end
-        case({push,pop})
+        if(OUTPUT_BYPASS) used[i]<=retained+push;
+        else case({push,pop})
           2'b10: used[i]<=used[i]+1;
           2'b01: used[i]<=used[i]-1;
           default: begin end

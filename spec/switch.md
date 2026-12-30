@@ -2,13 +2,13 @@
 
 ## Routing
 
-axi4s_switch is a synchronous simulation component. Set NS and NM to the input and output counts. All ports use DW data bits, TW destination bits and UW user bits. Each input uses IW identifier bits. An output prepends the zero-based source index to TID, so configure the receiver for IW + $clog2(NS) bits. TDEST, TUSER, TKEEP, TSTRB, TDATA and TLAST pass through unchanged.
+axi4s_switch is a synchronous simulation component. Set NS and NM to the input and output counts. All ports use DW data bits, TW destination bits and UW user bits. Each input uses IW identifier bits. By default an output prepends the zero-based source index to TID, so configure the receiver for IW + $clog2(NS) bits. TDEST, TUSER, TKEEP, TSTRB, TDATA and TLAST pass through unchanged.
 
 * Output j matches when TDEST and BASE[j] agree at every set bit of MASK[j]. The default single output accepts every destination. A zero mask is a wildcard. With multiple outputs configure every match or explicitly enable multicast.
 * MULTICAST defaults to zero. Multiple matches then drop the accepted beat and set ambiguous for that input. No match sets unmapped. Unknown route, LAST or qualifiers and strobes outside KEEP set malformed and drop the beat. All three indications are sticky until reset. A dropped beat can interrupt a packet.
 * Set MULTICAST to one to copy a beat to every matching output. Each output has its own holding register and round-robin cursor. A stalled register holds its payload. A free output may accept a different source while another output stalls. Arbitration is per beat. Interleaving is allowed, including within packets.
-* DEPTH counts beats per input, excluding output registers. Each input retains its head until all selected registers have received one copy. A stalled recipient can therefore delay later input beats, including those for other destinations. A full FIFO waits until the cycle after space becomes available before accepting again. Use DEPTH of at least two for continuous traffic.
-* Reset clears buffered beats, partial multicast deliveries, output valid and flags. Assert reset before traffic and reset packet collectors together. To cross clock domains, place an asynchronous adapter on each affected output with the expanded ID width. Coordinate reset across all connected branches.
+* DEPTH counts beats per input, excluding output registers. With OUTPUT_BYPASS disabled each input retains its head until all selected registers have received one copy. A stalled recipient can therefore delay later input beats, including those for other destinations. A full FIFO waits until the cycle after space becomes available before accepting again. Use DEPTH of at least two for continuous traffic.
+* Reset clears buffered beats, partial multicast deliveries, output valid and flags. Assert reset before traffic and reset packet collectors together. To cross clock domains, place an asynchronous adapter on each affected output with the selected output ID width. Coordinate reset across all connected branches.
 
 ## Example
 
@@ -43,3 +43,7 @@ The optional DROP_NULL and FOLD_LAST parameters follow the existing positional p
 * The offline converter marks its result stream_only. If all beats disappear, the typed driver completes with zero accepted beats and no pin activity. Clear stream_only before reusing that object for a scalar transfer.
 
 Implementation only. Functional qualification remains pending.
+
+## Switch configuration
+
+See [compact ID mapping and independent output scheduling](switch_ids.md) for restricted source ranges, inverse lookup and multicast queue behavior.
