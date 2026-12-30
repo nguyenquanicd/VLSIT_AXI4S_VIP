@@ -23,12 +23,28 @@ package axi4s_profile_pkg;
       logic [IW-1:0] id;
       logic [TW-1:0] dest;
       logic [UW-1:0] user;
-      bit last;
+      logic last;
     } beat_t;
     beat_t stream[$];
+    int status;
+    // Preserve position bytes and their offsets, including X/Z on TDATA.
+    function bit extract_lanes(output logic [7:0] bytes[$],output bit positions[$]);
+      bytes.delete(); positions.delete();
+      if(status || !stream.size()) return 0;
+      foreach(stream[i]) begin
+        if($isunknown({stream[i].keep,stream[i].strb}) ||
+           (stream[i].strb & ~stream[i].keep)!==0) begin
+          bytes.delete(); positions.delete(); return 0;
+        end
+        for(int lane=0;lane<DW/8;lane++) if(stream[i].keep[lane]) begin
+          bytes.push_back(stream[i].data[8*lane+:8]);
+          positions.push_back(!stream[i].strb[lane]);
+        end
+      end
+      return 1;
+    endfunction
     int unsigned accepted_count,stall_cycles;
     bit unstable,withdrawn,reset_abort;
-    int status;
     virtual function void do_copy(uvm_object rhs);
       self_t source;
       if(!$cast(source,rhs)) begin
@@ -52,6 +68,7 @@ package axi4s_profile_pkg;
     virtual function bit do_compare(uvm_object rhs,uvm_comparer comparer);
       self_t other;
       if(!$cast(other,rhs) || other==null) return 0;
+      if(status!=other.status || accepted_count!=other.accepted_count) return 0;
       if(stall_cycles!=other.stall_cycles || unstable!=other.unstable ||
          withdrawn!=other.withdrawn || reset_abort!=other.reset_abort) return 0;
       if(stream.size() || other.stream.size()) return stream===other.stream;
@@ -80,6 +97,70 @@ package axi4s_profile_pkg;
     endfunction
   endclass
 
+  // Merge complete single-route streams before issuing one sequencer item.
+  class interleave_seq #(int DW=64,IW=8,TW=8,UW=8) extends uvm_sequence #(transfer_item #(DW,IW,TW,UW));
+    typedef interleave_seq #(DW,IW,TW,UW) self_t;
+    typedef transfer_item #(DW,IW,TW,UW) item_t;
+    typedef item_t::beat_t beat_t;
+    typedef bit [IW+TW-1:0] route_t;
+    `uvm_object_param_utils(self_t)
+    item_t inputs[$],command;
+    int unsigned quantum[$],accepted[$];
+    int unsigned owner[$];
+    int status;
+    function new(string name="interleave_seq");
+      super.new(name);
+    endfunction
+    function bit plan();
+      bit seen[route_t];
+      int cursor[];
+      int remaining;
+      status=1; command=null;
+      owner.delete(); accepted.delete();
+      if(!inputs.size() || (quantum.size() && quantum.size()!=inputs.size())) return 0;
+      foreach(inputs[i]) begin
+        route_t key;
+        item_t src=inputs[i];
+        if(src==null || !src.stream.size() || src.stream[$].last!==1) return 0;
+        key={src.stream[0].id,src.stream[0].dest};
+        if(seen.exists(key)) return 0;
+        seen[key]=1;
+        foreach(src.stream[j]) begin
+          beat_t b=src.stream[j];
+          if({b.id,b.dest}!==key || $isunknown({b.keep,b.strb,b.last}) ||
+             (b.strb & ~b.keep)!==0) return 0;
+        end
+      end
+      command=new("interleaved");
+      cursor=new[inputs.size()]; remaining=inputs.size();
+      repeat(inputs.size()) accepted.push_back(0);
+      while(remaining) begin
+        foreach(inputs[i]) begin
+          int unsigned grant;
+          if(cursor[i]>=inputs[i].stream.size()) continue;
+          grant=quantum.size()?quantum[i]:1;
+          do begin
+            beat_t b=inputs[i].stream[cursor[i]];
+            command.stream.push_back(b); owner.push_back(i); cursor[i]++;
+            if(b.last) break;
+            if(grant) begin
+              grant--;
+              if(!grant) break;
+            end
+          end while(cursor[i]<inputs[i].stream.size());
+          if(cursor[i]==inputs[i].stream.size()) remaining--;
+        end
+      end
+      status=0; return 1;
+    endfunction
+    virtual task body();
+      if(!plan()) return;
+      start_item(command); finish_item(command);
+      status=command.status;
+      for(int i=0;i<command.accepted_count && i<owner.size();i++) accepted[owner[i]]++;
+    endtask
+  endclass
+
   class source_driver #(int DW=64,IW=8,TW=8,UW=8) extends uvm_driver #(transfer_item #(DW,IW,TW,UW));
     typedef source_driver #(DW,IW,TW,UW) self_t;
     `uvm_component_param_utils(self_t)
@@ -101,10 +182,10 @@ package axi4s_profile_pkg;
       forever begin
         seq_item_port.get_next_item(req);
         done=0;
+        req.accepted_count=0; req.reset_abort=0; req.stall_cycles=0;
         fork
           begin
             bit accepted;
-            req.accepted_count=0;
             if(req.stream.size()) begin
               @(negedge bus.clk);
               foreach(req.stream[i]) begin
@@ -123,10 +204,26 @@ package axi4s_profile_pkg;
             req.status=accepted?0:2;
             done=1;
           end
-          repeat(watchdog) @(posedge bus.clk);
+          begin
+            wait(bus.rst_n!==1);
+            req.reset_abort=1;
+          end
+          forever begin
+            @(bus.monitor_cb);
+            if(bus.monitor_cb.tvalid===1 && bus.monitor_cb.tready!==1 &&
+               bus.monitor_cb.rst_n===1) req.stall_cycles++;
+          end
+          begin
+            repeat(watchdog) @(posedge bus.clk);
+            @(negedge bus.clk);
+            #1ps;
+          end
         join_any
         disable fork;
-        if(!done) begin req.status=4; bus.tvalid=0; end
+        if(!done) begin
+          req.reset_abort|=bus.rst_n!==1;
+          req.status=req.reset_abort?2:4; bus.tvalid=0;
+        end else if(req.status==2 && bus.rst_n!==1) req.reset_abort=1;
         seq_item_port.item_done();
       end
     endtask
@@ -137,13 +234,75 @@ package axi4s_profile_pkg;
     `uvm_component_param_utils(self_t)
     typedef VIF vif_t;
     typedef transfer_item #(DW,IW,TW,UW) item_t;
-    uvm_analysis_port #(item_t) observed,interrupted;
+    uvm_analysis_port #(item_t) observed,interrupted,packets,partial_packets;
+    typedef bit [IW+TW-1:0] route_t;
+    typedef item_t::beat_t beat_t;
+    item_t contexts[route_t];
+    longint unsigned cycle_count,last_seen[route_t];
+    bit discarding[route_t];
+    int unsigned packet_limit=65536,packet_timeout=0;
+    bit assemble_packets=1;
+
+    function void expire(input bit reset);
+      route_t stale[$];
+      if(reset || packet_timeout) foreach(contexts[key]) begin
+        if(reset || cycle_count-last_seen[key]>packet_timeout) stale.push_back(key);
+      end
+      foreach(stale[i]) begin
+        route_t key=stale[i];
+        item_t q=contexts[key];
+        contexts.delete(key); last_seen.delete(key);
+        q.reset_abort=reset; q.status=reset?2:4;
+        if(!reset) discarding[key]=1;
+        partial_packets.write(q);
+      end
+      if(reset) discarding.delete();
+    endfunction
+
+    function void assemble(input item_t sample_in,input beat_t beat);
+      route_t key;
+      item_t q;
+      if($isunknown({beat.id,beat.dest})) begin
+        foreach(contexts[k]) contexts[k].status=1;
+        q=new("unknown_route"); q.copy(sample_in);
+        q.stream.push_back(beat); q.status=1;
+        partial_packets.write(q); return;
+      end
+      key={beat.id,beat.dest};
+      if(discarding.exists(key)) begin
+        if(beat.last===1) discarding.delete(key);
+        return;
+      end
+      if(!contexts.exists(key)) begin
+        q=new("packet"); q.id=beat.id; q.dest=beat.dest;
+        contexts[key]=q;
+      end else q=contexts[key];
+      last_seen[key]=cycle_count;
+      q.stream.push_back(beat); q.accepted_count++;
+      q.data=beat.data; q.keep=beat.keep; q.strb=beat.strb;
+      q.user=beat.user; q.last=beat.last;
+      q.stall_cycles+=sample_in.stall_cycles;
+      q.unstable|=sample_in.unstable;
+      if(sample_in.status) q.status=1;
+      if(beat.last===1) begin
+        contexts.delete(key); last_seen.delete(key);
+        packets.write(q);
+      end else if($isunknown(beat.last) || (packet_limit && q.accepted_count>=packet_limit)) begin
+        q.status=$isunknown(beat.last)?1:3;
+        contexts.delete(key); last_seen.delete(key); discarding[key]=1;
+        partial_packets.write(q);
+      end
+    endfunction
     vif_t bus;
     function new(string name,uvm_component parent);
       super.new(name,parent); observed=new("observed",this); interrupted=new("interrupted",this);
+      packets=new("packets",this); partial_packets=new("partial_packets",this);
     endfunction
     function void build_phase(uvm_phase phase);
       super.build_phase(phase);
+      void'(uvm_config_db #(bit)::get(this,"","assemble_packets",assemble_packets));
+      void'(uvm_config_db #(int unsigned)::get(this,"","packet_limit",packet_limit));
+      void'(uvm_config_db #(int unsigned)::get(this,"","packet_timeout",packet_timeout));
       if(!uvm_config_db #(vif_t)::get(this,"","vif",bus) &&
          !uvm_config_db #(vif_t)::get(get_parent(),"driver","vif",bus))
         `uvm_fatal("PROFILE","Missing monitor interface")
@@ -153,6 +312,8 @@ package axi4s_profile_pkg;
       logic [DW+DW/4+IW+TW+UW:0] baseline,current;
       forever begin
         @(bus.monitor_cb);
+        cycle_count++;
+        if(assemble_packets) expire(bus.monitor_cb.rst_n!==1);
         if(bus.monitor_cb.rst_n!==1 || bus.monitor_cb.tvalid!==1) begin
           if(item!=null) begin
             item.reset_abort=bus.monitor_cb.rst_n!==1;
@@ -174,6 +335,7 @@ package axi4s_profile_pkg;
            (item.strb & ~item.keep)!==0 || item.unstable) item.status=1;
         if(bus.monitor_cb.tready!==1) begin item.stall_cycles++; continue; end
         item.accepted_count=1;
+        if(assemble_packets) assemble(item,current);
         observed.write(item); item=null;
       end
     endtask

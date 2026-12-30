@@ -80,3 +80,7 @@ Supply both clocks and reset inputs. Start the sink through its responder or ser
 Use axi4s_profile_pkg::transfer_monitor with the wide source interface and axi4s_profile_pkg::sink_monitor with the responder interface. Set the virtual interface under vif for each monitor. Sampling uses the corresponding local rising edge. Neither monitor consumes responder policies.
 
 observed publishes accepted beats. stall_cycles counts earlier samples with VALID asserted and READY not high. unstable reports a change to the beat while stalled. Unknown qualifiers or READY, invalid strobes or instability set status 1. interrupted publishes a pending beat withdrawn before acceptance or discarded during reset, with status 2 and accepted_count zero. Inspect withdrawn and reset_abort to distinguish the two cases. Use local cycle counts only within their clock domain. Beat counts can differ after conversion.
+
+## Wide stream interleaving
+
+See [route scheduling and complete or interrupted packet capture](routes.md).

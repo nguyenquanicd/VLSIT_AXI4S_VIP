@@ -27,3 +27,7 @@ See [byte ordering, USER layout and partial transfers](width_adapter.md).
 ## Independent stream clocks
 
 See [FIFO settings, reset propagation and sink observation](width_adapter.md#independent-clocks).
+
+## Wide stream interleaving
+
+See [route scheduling and complete or interrupted packet capture](routes.md).

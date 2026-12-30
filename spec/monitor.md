@@ -45,3 +45,7 @@ In sink mode, each capture returns the first completed ID and destination pair. 
 ## Independent stream clocks
 
 See [FIFO settings, reset propagation and sink observation](width_adapter.md#independent-clocks).
+
+## Wide stream interleaving
+
+See [route scheduling and complete or interrupted packet capture](routes.md).

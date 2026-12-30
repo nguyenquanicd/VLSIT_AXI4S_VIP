@@ -24,3 +24,7 @@ Design reference — AMBA AXI4-Stream. Runtime qualification is NOT_RUN. Stimulu
 ## Active and passive UVM stream observation
 
 See the [peer and monitor API](peer_modes.md). Runtime qualification is deferred.
+
+## Wide stream interleaving
+
+See [route scheduling and complete or interrupted packet capture](routes.md).
