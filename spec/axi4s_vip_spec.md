@@ -1,6 +1,6 @@
-# AXI4-Stream draft interface contract
+# AXI4-Stream legacy single-request contract
 
-32-bit source, TKEEP and TLAST with backpressure. Deferred scope includes Sparse lane remapping, routing sidebands and sink driver.
+32-bit source, TKEEP and TLAST with backpressure. Single-request API excludes Sparse lane remapping, routing sidebands and sink driver.
 
 Drive pins (name and optional width) — tvalid tdata:32 tkeep:4 tlast. Sense pins — tready.
 Request fields — data:32 keep:4 last. Default example — `data=1; keep=15; last=1;`.
@@ -10,3 +10,5 @@ Supply clk and active-low rst_n. The active driver begins on falling edges. One 
 The sequence retains the request object. Inspect its aborted flag and 32-bit result after completion. The result holds read samples for implemented read paths. Unsupported responses are outside this draft. The monitor publishes one sample per rising edge outside reset. Coverage samples the low bit of tvalid and tready. The assertion in requirements.csv is a proposed check only.
 
 No approved baseline. Specification intake, protocol and independent DUT research, trace planning, architecture review and qualification remain pending.
+
+See [block transfers](block_api.md) for extended behavior.

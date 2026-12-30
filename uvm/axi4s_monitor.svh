@@ -17,6 +17,10 @@ class axi4s_monitor extends uvm_monitor;
       pkt.tkeep=cfg.vif.mon.tkeep;
       pkt.tlast=cfg.vif.mon.tlast;
       pkt.tready=cfg.vif.mon.tready;
+      pkt.tstrb=cfg.vif.mon.tstrb;
+      pkt.tid=cfg.vif.mon.tid;
+      pkt.tdest=cfg.vif.mon.tdest;
+      pkt.tuser=cfg.vif.mon.tuser;
       samples.write(pkt);
     end
   endtask

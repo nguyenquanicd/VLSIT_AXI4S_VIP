@@ -2,7 +2,7 @@
 
 **Development preview · NOT_RUN · no approved gates**
 
-32-bit source, TKEEP and TLAST with backpressure. Deferred scope includes Sparse lane remapping, routing sidebands and sink driver.
+Multi-beat source packets, TKEEP/TSTRB, byte validity, TID/TDEST/TUSER and backpressure, active packet sink with configurable ready delay. Deferred scope includes Fixed 32-bit datapath, no interleaved stream reassembly.
 
 [Draft contract](spec/axi4s_vip_spec.md) · [Interface and transfer task](hdl/axi4s_if.sv) · [Active example](examples/quickstart/axi4s_quickstart.sv) · [Passive example](examples/passive/axi4s_passive.sv)
 
@@ -13,3 +13,12 @@ The sample stream is agent.monitor.samples. The item test checks constructor def
 [Checker](hdl/axi4s_checker.sv) · [Preview configuration](spec/vip_config.json) · [Parent catalog](https://github.com/nguyenquanicd/VLSIT_OPEN_VIP_CORE)
 
 The preview configuration documents the source interface. It has not been approved as a flow input. The self-test covers item construction only. The shared base snapshot comes from VLSIT_ASIC_VIP_DESIGN_AI_FLOW d27f1da35e6d.
+
+## Extended transfers
+
+[Block API, protocol options and limitations](spec/block_api.md) · Development source, verification deferred.
+
+
+## Frame capture
+
+Set transaction.capture to 1. It takes priority over extended_mode. Set cfg.sink_mode=1 before build. Use a dedicated sink interface instance. Connect incoming payload and control pins with continuous assignments and leave the external TREADY driver disconnected. Set ready_delay on the interface before capture. Each response packs TID, TDEST, TUSER, TSTRB and TKEEP. TREADY stays low between packets.

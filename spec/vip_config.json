@@ -2,13 +2,17 @@
   "id": "015",
   "tag": "axi4s",
   "protocol": "AXI4-Stream",
-  "scope": "32-bit source, TKEEP and TLAST with backpressure",
-  "deferred": "Sparse lane remapping, routing sidebands and sink driver",
+  "scope": "Multi-beat source packets, TKEEP/TSTRB, byte validity, TID/TDEST/TUSER and backpressure, active packet sink with configurable ready delay",
+  "deferred": "Fixed 32-bit datapath, no interleaved stream reassembly",
   "outputs": {
     "tvalid": 1,
     "tdata": 32,
     "tkeep": 4,
-    "tlast": 1
+    "tlast": 1,
+    "tstrb": 4,
+    "tid": 8,
+    "tdest": 8,
+    "tuser": 8
   },
   "inputs": {
     "tready": 1
@@ -21,5 +25,13 @@
   "qualification": "NOT_RUN",
   "approved_gates": [],
   "schema": "vlsit_preview/1",
-  "status": "UNQUALIFIED"
+  "status": "UNQUALIFIED",
+  "reference": "Arm IHI 0051B",
+  "block_options": {
+    "opt_id": "0",
+    "opt_dest": "0",
+    "opt_user": "0",
+    "opt_gap": "0"
+  },
+  "capture": "Use a dedicated sink interface instance. Connect incoming payload and control pins with continuous assignments and leave the external TREADY driver disconnected. Set ready_delay on the interface before capture. Each response packs TID, TDEST, TUSER, TSTRB and TKEEP. TREADY stays low between packets."
 }
