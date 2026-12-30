@@ -41,5 +41,7 @@
   "advanced_modes": "Back-to-back stream transfers and multiword IDs",
   "combinations": "UVM multi-beat streaming with per-beat routing",
   "peer_features": "Active and passive UVM stream observation",
-  "peer_constraints": "Set the matching typed vif for the monitor or use the driver configuration path. Reconstruct packets by ID and destination using last."
+  "peer_constraints": "Set the matching typed vif for the monitor or use the driver configuration path. Reconstruct packets by ID and destination using last.",
+  "decoder": "Per-stream packet reassembly",
+  "decoder_config": "Set the timeout above the longest packet including interleaved traffic and backpressure."
 }

@@ -57,3 +57,8 @@ See the [combined mode API](spec/combinations.md). Runtime qualification is defe
 ## Active and passive UVM stream observation
 
 See the [peer and monitor API](spec/peer_modes.md). Runtime qualification is deferred.
+
+
+## Per-stream packet reassembly
+
+See the [decoded transfer API](spec/monitor.md). Clone any published transaction before retaining or modifying it. Runtime qualification is deferred.

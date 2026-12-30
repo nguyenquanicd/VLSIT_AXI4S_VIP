@@ -28,6 +28,44 @@ package axi4s_profile_pkg;
     beat_t stream[$];
     int unsigned accepted_count;
     int status;
+    virtual function void do_copy(uvm_object rhs);
+      self_t source;
+      if(!$cast(source,rhs)) begin
+        `uvm_fatal("COPY","Incompatible transfer item")
+        return;
+      end
+      super.do_copy(rhs);
+      data=source.data;
+      keep=source.keep;
+      strb=source.strb;
+      last=source.last;
+      id=source.id;
+      dest=source.dest;
+      user=source.user;
+      stream=source.stream;
+      accepted_count=source.accepted_count;
+      status=source.status;
+    endfunction
+    virtual function bit do_compare(uvm_object rhs,uvm_comparer comparer);
+      self_t other;
+      if(!$cast(other,rhs) || other==null) return 0;
+      if(stream.size() || other.stream.size()) return stream===other.stream;
+      if(data!==other.data) return 0;
+      if(keep!==other.keep) return 0;
+      if(strb!==other.strb) return 0;
+      if(last!==other.last) return 0;
+      if(id!==other.id) return 0;
+      if(dest!==other.dest) return 0;
+      if(user!==other.user) return 0;
+      return 1;
+    endfunction
+    virtual function string convert2string();
+      return $sformatf("id=%h dest=%h data=%h keep=%h last=%b stream=%p status=%0d",id,dest,data,keep,last,stream,status);
+    endfunction
+    virtual function void do_record(uvm_recorder recorder);
+      super.do_record(recorder);
+      recorder.record_string("transaction",convert2string());
+    endfunction
     function new(string name="transfer_item");
       super.new(name);
     endfunction
@@ -104,13 +142,13 @@ package axi4s_profile_pkg;
     task run_phase(uvm_phase phase);
       forever begin
         item_t item;
-        @(posedge bus.clk);
-        if(bus.rst_n!==1 || !(bus.tvalid===1 && bus.tready===1)) continue;
+        @(bus.monitor_cb);
+        if(bus.monitor_cb.rst_n!==1 || !(bus.monitor_cb.tvalid===1 && bus.monitor_cb.tready===1)) continue;
         item=item_t::type_id::create("sample");
-        item.id=bus.tid; item.dest=bus.tdest; item.user=bus.tuser;
-        item.data=bus.tdata; item.strb=bus.tstrb; item.keep=bus.tkeep;
-        item.last=bus.tlast; item.accepted_count=1;
-        item.status=(bus.tstrb & ~bus.tkeep)!==0;
+        item.id=bus.monitor_cb.tid; item.dest=bus.monitor_cb.tdest; item.user=bus.monitor_cb.tuser;
+        item.data=bus.monitor_cb.tdata; item.strb=bus.monitor_cb.tstrb; item.keep=bus.monitor_cb.tkeep;
+        item.last=bus.monitor_cb.tlast; item.accepted_count=1;
+        item.status=(bus.monitor_cb.tstrb & ~bus.monitor_cb.tkeep)!==0;
         observed.write(item);
       end
     endtask

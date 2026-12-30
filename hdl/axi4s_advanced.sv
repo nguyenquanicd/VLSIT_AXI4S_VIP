@@ -7,6 +7,10 @@ interface axi4s_wide_source_if #(parameter int DW=64,IW=8,TW=8,UW=8)(input logic
   logic [IW-1:0] tid; logic [TW-1:0] tdest; logic [UW-1:0] tuser;
   logic tvalid=0,tlast;
   initial if(DW%8 || DW<8) $fatal(1,"AXIS requires whole bytes");
+  clocking monitor_cb @(posedge clk);
+    default input #1step;
+    input rst_n,tvalid,tready,tdata,tkeep,tstrb,tlast,tid,tdest,tuser;
+  endclocking
   task automatic beat(input logic [DW-1:0] d,input logic [DW/8-1:0] keep,strb,
       input bit last,input bit [IW-1:0] id,input bit [TW-1:0] dest,input bit [UW-1:0] user,output bit accepted);
     accepted=0;
