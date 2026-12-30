@@ -1,0 +1,25 @@
+{
+  "id": "015",
+  "tag": "axi4s",
+  "protocol": "AXI4-Stream",
+  "scope": "32-bit source, TKEEP and TLAST with backpressure",
+  "deferred": "Sparse lane remapping, routing sidebands and sink driver",
+  "outputs": {
+    "tvalid": 1,
+    "tdata": 32,
+    "tkeep": 4,
+    "tlast": 1
+  },
+  "inputs": {
+    "tready": 1
+  },
+  "request": {
+    "data": 32,
+    "keep": 4,
+    "last": 1
+  },
+  "qualification": "NOT_RUN",
+  "approved_gates": [],
+  "schema": "vlsit_preview/1",
+  "status": "UNQUALIFIED"
+}

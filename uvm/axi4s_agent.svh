@@ -1,0 +1,27 @@
+class axi4s_agent extends uvm_agent;
+  `uvm_component_utils(axi4s_agent)
+  axi4s_cfg cfg;
+  axi4s_monitor monitor;
+  axi4s_coverage cov;
+  axi4s_driver driver;
+  uvm_sequencer #(axi4s_item) sequencer;
+  function new(string name,uvm_component parent); super.new(name,parent); endfunction
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    if(!uvm_config_db #(axi4s_cfg)::get(this,"","cfg",cfg))
+      `uvm_fatal("CFG","Missing configuration")
+    if(cfg.vif==null) `uvm_fatal("VIF","Missing interface")
+    is_active=cfg.mode;
+    monitor=axi4s_monitor::type_id::create("monitor",this); monitor.cfg=cfg;
+    cov=axi4s_coverage::type_id::create("cov",this);
+    if(is_active==UVM_ACTIVE) begin
+      driver=axi4s_driver::type_id::create("driver",this); driver.cfg=cfg;
+      sequencer=uvm_sequencer #(axi4s_item)::type_id::create("sequencer",this);
+    end
+  endfunction
+  function void connect_phase(uvm_phase phase);
+    super.connect_phase(phase);
+    monitor.samples.connect(cov.analysis_export);
+    if(is_active==UVM_ACTIVE) driver.seq_item_port.connect(sequencer.seq_item_export);
+  endfunction
+endclass

@@ -1,0 +1,4 @@
+`ifndef AXI4S_VIP_DEFINES_SVH
+`define AXI4S_VIP_DEFINES_SVH
+`define AXI4S_VIP_CHECK_ID "AXI4S_001"
+`endif
