@@ -5,7 +5,7 @@ Use axi4s_width_adapter between two synchronous endpoints or use axi4s_profile_p
 ## Byte and route rules
 
 * SDW and MDW are positive multiples of eight. The ratio may be fractional. IW and TW apply to both sides. Bytes leave in increasing lane order within each input beat. A route change or TLAST ends the current group. A partial output is padded with TKEEP and TSTRB deasserted.
-* COMPACT defaults to one. It removes individual null lanes and retains position bytes with KEEP set and STRB clear. Set COMPACT to zero to include null lanes in the packed order. A compacted all-null beat is emitted separately, including its TLAST.
+* COMPACT defaults to one. It removes individual null lanes and retains position bytes with KEEP set and STRB clear. Set COMPACT to zero to include null lanes in the packed order. By default a compacted all-null beat is emitted separately, including its TLAST.
 * With PER_BYTE zero, U is the beat USER width. Every fragment inherits the original value. Only adjacent beats with identical USER and route can merge. With PER_BYTE one, U is the number of USER bits per lane on each side. Lane zero occupies the least significant U bits. Discarding a null lane also discards its lane metadata.
 * CAPACITY counts buffered lane entries in addition to the output register. Reserve at least one complete input beat. s_ready allows room for the worst case. A stalled valid output is held until handshake. A partial group flushes under capacity pressure or after FLUSH_CYCLES available output cycles. Set zero for immediate emission. The offline converter packs greedily, so physical beat boundaries may differ.
 * Invalid strobes outside KEEP or unknown route, LAST or qualifiers cause an accepted input to be dropped and latch malformed. Reset clears this flag, pending lanes and the output register. Offline conversion rejects the complete item and returns a null output on invalid input.
@@ -84,3 +84,7 @@ observed publishes accepted beats. stall_cycles counts earlier samples with VALI
 ## Wide stream interleaving
 
 See [route scheduling and complete or interrupted packet capture](routes.md).
+
+## Stream switching
+
+See [routing and null transfers](switch.md) for independent output arbitration, multicast delivery, null suppression and empty terminator folding.

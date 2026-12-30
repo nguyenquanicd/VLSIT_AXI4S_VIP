@@ -45,3 +45,7 @@ Configure both monitor types through uvm_config_db on the monitor instance.
 extract_lanes returns retained bytes in lane order with one position flag per byte. It omits null lanes and accepts empty terminated packets. Use stream for exact USER mapping. With an asynchronous width adapter, configure monitors for their local widths and clocks, use the local link resets and allow for buffering when choosing timeouts. Packet boundaries can span a different number of beats on either side.
 
 Runtime qualification is deferred.
+
+## Stream switching
+
+See [routing and null transfers](switch.md) for independent output arbitration, multicast delivery, null suppression and empty terminator folding.

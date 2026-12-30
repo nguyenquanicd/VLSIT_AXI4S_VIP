@@ -28,9 +28,11 @@ package axi4s_profile_pkg;
     beat_t stream[$];
     int status;
     // Preserve position bytes and their offsets, including X/Z on TDATA.
+    // Explicit streams may contain zero transfers after null suppression.
+    bit stream_only;
     function bit extract_lanes(output logic [7:0] bytes[$],output bit positions[$]);
       bytes.delete(); positions.delete();
-      if(status || !stream.size()) return 0;
+      if(status || (!stream_only && !stream.size())) return 0;
       foreach(stream[i]) begin
         if($isunknown({stream[i].keep,stream[i].strb}) ||
            (stream[i].strb & ~stream[i].keep)!==0) begin
@@ -59,7 +61,7 @@ package axi4s_profile_pkg;
       id=source.id;
       dest=source.dest;
       user=source.user;
-      stream=source.stream;
+      stream=source.stream; stream_only=source.stream_only;
       accepted_count=source.accepted_count;
       stall_cycles=source.stall_cycles; unstable=source.unstable;
       withdrawn=source.withdrawn; reset_abort=source.reset_abort;
@@ -72,6 +74,7 @@ package axi4s_profile_pkg;
       if(stall_cycles!=other.stall_cycles || unstable!=other.unstable ||
          withdrawn!=other.withdrawn || reset_abort!=other.reset_abort) return 0;
       if(stream.size() || other.stream.size()) return stream===other.stream;
+      if(stream_only || other.stream_only) return stream_only==other.stream_only;
       if(data!==other.data) return 0;
       if(keep!==other.keep) return 0;
       if(strb!==other.strb) return 0;
@@ -183,6 +186,11 @@ package axi4s_profile_pkg;
         seq_item_port.get_next_item(req);
         done=0;
         req.accepted_count=0; req.reset_abort=0; req.stall_cycles=0;
+        if(req.stream_only && !req.stream.size()) begin
+          req.status=0;
+          seq_item_port.item_done();
+          continue;
+        end
         fork
           begin
             bit accepted;
@@ -385,10 +393,10 @@ package axi4s_profile_pkg;
     endfunction
   endclass
 
-  class width_converter #(int SDW=32,MDW=64,IW=8,TW=8,U=1,bit PER_BYTE=0,COMPACT=1);
+  class width_converter #(int SDW=32,MDW=64,IW=8,TW=8,U=1,bit PER_BYTE=0,COMPACT=1,DROP_NULL=0,FOLD_LAST=0);
     typedef transfer_item #(SDW,IW,TW,(PER_BYTE?SDW/8:1)*U) src_t;
     typedef transfer_item #(MDW,IW,TW,(PER_BYTE?MDW/8:1)*U) dst_t;
-    typedef axi4s_packing_pkg::repacker #(SDW/8,MDW/8,IW,TW,U,PER_BYTE,COMPACT) packing_t;
+    typedef axi4s_packing_pkg::repacker #(SDW/8,MDW/8,IW,TW,U,PER_BYTE,COMPACT,DROP_NULL,FOLD_LAST) packing_t;
     static function bit convert(input src_t source,output dst_t converted);
       packing_t state;
       packing_t::beat_t b;
@@ -398,14 +406,14 @@ package axi4s_profile_pkg;
          IW<1 || TW<1 || U<1) return 0;
       state=new();
       incoming=source.stream;
-      if(!incoming.size()) incoming.push_back({source.data,source.keep,source.strb,
+      if(!source.stream_only && !incoming.size()) incoming.push_back({source.data,source.keep,source.strb,
                                                source.id,source.dest,source.user,source.last});
       foreach(incoming[i]) begin
         if(!state.push(incoming[i].data,incoming[i].keep,incoming[i].strb,
                        incoming[i].id,incoming[i].dest,incoming[i].user,incoming[i].last))
           return 0;
       end
-      converted=new("converted");
+      converted=new("converted"); converted.stream_only=1;
       while(state.pop(1,b)) converted.stream.push_back(b);
       return 1;
     endfunction

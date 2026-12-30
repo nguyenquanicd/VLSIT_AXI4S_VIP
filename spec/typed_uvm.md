@@ -31,3 +31,7 @@ See [FIFO settings, reset propagation and sink observation](width_adapter.md#ind
 ## Wide stream interleaving
 
 See [route scheduling and complete or interrupted packet capture](routes.md).
+
+## Stream switching
+
+See [routing and null transfers](switch.md) for independent output arbitration, multicast delivery, null suppression and empty terminator folding.
