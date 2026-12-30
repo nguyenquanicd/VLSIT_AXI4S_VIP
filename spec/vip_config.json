@@ -63,5 +63,7 @@
     "axi4s_routed_packet_seq",
     "axi4s_chain_seq"
   ],
-  "monitor_extension": "Interleaved packet capture"
+  "monitor_extension": "Interleaved packet capture",
+  "responder_api": "post_key",
+  "responder_policy": "Per-route backpressure"
 }

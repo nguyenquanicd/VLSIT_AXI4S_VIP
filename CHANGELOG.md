@@ -57,3 +57,10 @@ See [multi-step UVM operations](spec/services.md) for command fields and an exam
 In sink mode, each capture returns the first completed ID and destination pair. Other partial packets remain buffered across calls. Maintain one sink owner. Reset or driver cancellation discards the partial sink queues. Sidebands remain aligned with words in responses, from ID and DEST through USER, STRB and KEEP. Unknown routes return one beat with status 2. An unknown LAST terminates its context with error. The monitor expires individual streams and reports bad metadata. Stall checks include all sidebands.
 
 Runtime qualification remains deferred.
+
+
+## Per-route backpressure
+
+Set route_delays and clear continuous_ready. The key concatenates TID above TDEST. The target waits for TVALID before selecting the per-beat delay and falls back to next_reply on a miss. For route widths above 64 bits use the interface method directly with the full key. Unknown route or invalid qualifiers report code 2.
+
+See [response policy and reset behavior](spec/responder.md).

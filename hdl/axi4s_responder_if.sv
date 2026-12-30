@@ -2,6 +2,9 @@
 package axi4s_responder_pkg;
   timeunit 1ns; timeprecision 1ps;
   class packet;
+    longint unsigned ticket;
+    int unsigned epoch;
+    bit needs_reply;
     bit [63:0] address;
     logic [31:0] id_words[$],dest_words[$];
     bit [31:0] id,meta,code;
@@ -31,13 +34,28 @@ interface axi4s_responder_if #(parameter int DW=32,IW=8,TW=8,UW=8) (
   mailbox #(packet) replies=new();
   bit blocking_reply=0;
   bit running=0;
+  typedef bit [IW+TW-1:0] policy_key_t;
+  packet by_key[policy_key_t][$];
+  function automatic void post_key(input policy_key_t k,input packet response);
+    packet snapshot;
+    if(response==null) $fatal(1,"Null response policy");
+    snapshot=new response;
+    by_key[k].push_back(snapshot);
+  endfunction
+  function automatic bit take_key(input policy_key_t k,output packet response);
+    if(!by_key.exists(k)) return 0;
+    response=by_key[k].pop_front();
+    if(!by_key[k].size()) by_key.delete(k);
+    return 1;
+  endfunction
+  bit flush_on_reset=0;
   int unsigned reset_epoch=0;
   task automatic next_reply(output packet p);
     if(blocking_reply) replies.get(p);
     else if(!replies.try_get(p)) p=new();
   endtask
 
-  bit continuous_ready=0;
+  bit continuous_ready=0,route_delays=0;
   packet streams[bit [IW+TW-1:0]];
   bit [IW+TW-1:0] key;
   initial if(IW<1 || TW<1 || UW<1 || DW<8 || DW%8) $fatal(1,"Invalid AXIS width");
@@ -49,13 +67,21 @@ interface axi4s_responder_if #(parameter int DW=32,IW=8,TW=8,UW=8) (
   task automatic respond();
     packet q,r;
     if(!continuous_ready) begin
-      next_reply(r);
+      if(route_delays) begin
+        do @(negedge clk); while(tvalid!==1);
+        if($isunknown({tid,tdest}) || !take_key({tid,tdest},r)) next_reply(r);
+      end else next_reply(r);
       repeat(r.delay_cycles) @(negedge clk);
     end
     if(!continuous_ready || !tready) begin
       @(negedge clk); tready=1;
     end
     do @(posedge clk); while(tvalid!==1);
+    if($isunknown({tid,tdest})) begin
+      q=new(); q.code=2; q.count=1; notify_request(q);
+      if(!continuous_ready) begin @(negedge clk); tready=0; end
+      return;
+    end
     key={tid,tdest};
     if(!streams.exists(key)) begin
       q=new(); q.id=tid; q.address=tdest;
@@ -68,7 +94,8 @@ interface axi4s_responder_if #(parameter int DW=32,IW=8,TW=8,UW=8) (
       q.mask.push_back(tkeep>>k); q.side.push_back(tstrb>>k);
     end for(int k=0;k<UW;k+=32) q.side.push_back(tuser>>k);
     for(int i=0;i<DW/8;i++) if(tkeep[i]) q.data.push_back(tdata[i*8+:8]);
-    if(tlast) begin requests.put(q); streams.delete(key); end
+    if($isunknown({tlast,tkeep,tstrb}) || (tstrb & ~tkeep)!==0) q.code=2;
+    if(tlast!==0) begin notify_request(q); streams.delete(key); end
     if(!continuous_ready) begin @(negedge clk); tready=0; end
   endtask
 
@@ -85,6 +112,25 @@ interface axi4s_responder_if #(parameter int DW=32,IW=8,TW=8,UW=8) (
       disable fork;
       idle();
       reset_epoch++;
+      if(flush_on_reset) discard_queued();
     end
   endtask
+
+  longint unsigned last_ticket=0;
+  task automatic notify_request(input packet q,input bit reactive=0);
+    packet snapshot;
+    last_ticket++;
+    q.ticket=last_ticket; q.epoch=reset_epoch;
+    q.needs_reply=reactive;
+    snapshot=new q;
+
+    requests.put(snapshot);
+  endtask
+  function automatic void discard_queued();
+    packet old;
+    by_key.delete();
+    while(requests.try_get(old)) begin end
+    while(replies.try_get(old)) begin end
+
+  endfunction
 endinterface
