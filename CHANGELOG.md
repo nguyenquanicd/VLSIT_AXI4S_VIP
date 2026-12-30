@@ -76,3 +76,8 @@ See [interface types and example](spec/typed_uvm.md).
 ## Stream width conversion
 
 See [byte ordering, USER layout and partial transfers](spec/width_adapter.md).
+
+
+## Independent stream clocks
+
+See [FIFO settings, reset propagation and sink observation](spec/width_adapter.md#independent-clocks).

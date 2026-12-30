@@ -31,7 +31,7 @@ Parameterized stream sink with per-ID/destination interleaved assembly and progr
 
 Use a dedicated responder interface to collect packets independently per TID/TDEST. Do not activate another sink on the same TREADY.
 
-**Current limits** — Use axi4s_width_adapter for different byte-aligned widths on one clock. Match USER mapping on each side. Size the UVM watchdog for the entire stream including stalls.
+**Current limits** — Select axi4s_width_adapter for one clock or axi4s_async_width_adapter for independent clocks. Match USER mapping on each side. Size the UVM watchdog for the entire stream including stalls.
 
 
 ## Extended profile
@@ -84,3 +84,8 @@ See [interface types and example](spec/typed_uvm.md).
 ## Stream width conversion
 
 See [byte ordering, USER layout and partial transfers](spec/width_adapter.md).
+
+
+## Independent stream clocks
+
+See [FIFO settings, reset propagation and sink observation](spec/width_adapter.md#independent-clocks).

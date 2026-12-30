@@ -6,7 +6,7 @@ Create axi4s_profile_pkg::source_agent #(DW,IW,TW,UW). Set vif using a matching 
 
 ## Integration
 
-Use axi4s_width_adapter for different byte-aligned widths on one clock. Match USER mapping on each side. Size the UVM watchdog for the entire stream including stalls.
+Select axi4s_width_adapter for one clock or axi4s_async_width_adapter for independent clocks. Match USER mapping on each side. Size the UVM watchdog for the entire stream including stalls.
 
 Use sim/axi4s_vip.f from the VIP root with the UVM library available. Instantiate optional interfaces explicitly. Assign one owner per driven signal and provide reset and a testbench timeout.
 

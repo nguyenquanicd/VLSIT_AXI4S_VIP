@@ -181,3 +181,99 @@ module axi4s_width_adapter #(
     end
   end
 endmodule
+
+// Simulation adapter. Repack in the input domain and cross complete beats.
+// Either external reset invalidates both queues and any partial packet.
+module axi4s_async_width_adapter #(
+    parameter int SDW=32,MDW=64,IW=8,TW=8,U=1,
+    parameter bit PER_BYTE=0,COMPACT=1,
+    parameter int CAPACITY=(SDW+MDW)/8,FLUSH_CYCLES=2,
+    parameter int DEPTH=8,SYNC_STAGES=2
+  )(
+    input logic s_clk,s_rst_n,m_clk,m_rst_n,
+    input logic s_valid,s_last,output wire s_ready,
+    input logic [SDW-1:0] s_data,input logic [SDW/8-1:0] s_keep,s_strb,
+    input logic [IW-1:0] s_id,input logic [TW-1:0] s_dest,
+    input logic [(PER_BYTE?SDW/8:1)*U-1:0] s_user,
+    output wire m_valid,m_last,input logic m_ready,
+    output wire [MDW-1:0] m_data,output wire [MDW/8-1:0] m_keep,m_strb,
+    output wire [IW-1:0] m_id,output wire [TW-1:0] m_dest,
+    output wire [(PER_BYTE?MDW/8:1)*U-1:0] m_user,
+    output wire malformed,s_link_rst_n,m_link_rst_n
+  );
+  timeunit 1ns; timeprecision 1ps;
+  localparam int A=DEPTH>=2?$clog2(DEPTH):1;
+  localparam int STAGES=SYNC_STAGES>=2?SYNC_STAGES:2;
+  localparam int MU=(PER_BYTE?MDW/8:1)*U;
+  typedef struct packed {
+    logic [MDW-1:0] data;
+    logic [MDW/8-1:0] keep,strb;
+    logic [IW-1:0] id;
+    logic [TW-1:0] dest;
+    logic [MU-1:0] user;
+    logic last;
+  } beat_t;
+  beat_t fifo[DEPTH],incoming;
+  wire reset_n=s_rst_n && m_rst_n;
+  logic [STAGES-1:0] s_release='0,m_release='0;
+  logic [A:0] wr,rd,wr_gray,rd_gray;
+  logic [A:0] wr_seen[STAGES],rd_seen[STAGES];
+  wire packed_valid,packed_ready,accept_input;
+  initial if(DEPTH<2 || (DEPTH & (DEPTH-1)) || SYNC_STAGES<2)
+    $fatal(1,"AXIS asynchronous FIFO geometry");
+
+  always @(posedge s_clk or negedge reset_n)
+    if(!reset_n) s_release<='0;
+    else s_release<={s_release[STAGES-2:0],1'b1};
+  always @(posedge m_clk or negedge reset_n)
+    if(!reset_n) m_release<='0;
+    else m_release<={m_release[STAGES-2:0],1'b1};
+  assign s_link_rst_n=reset_n && s_release[STAGES-1];
+  assign m_link_rst_n=reset_n && m_release[STAGES-1];
+  assign s_ready=s_link_rst_n && accept_input;
+
+  axi4s_width_adapter #(.SDW(SDW),.MDW(MDW),.IW(IW),.TW(TW),.U(U),
+    .PER_BYTE(PER_BYTE),.COMPACT(COMPACT),.CAPACITY(CAPACITY),
+    .FLUSH_CYCLES(FLUSH_CYCLES)) repack(
+    .clk(s_clk),.rst_n(s_link_rst_n),.s_valid,.s_last,.s_ready(accept_input),
+    .s_data,.s_keep,.s_strb,.s_id,.s_dest,.s_user,
+    .m_valid(packed_valid),.m_ready(packed_ready),.m_last(incoming.last),
+    .m_data(incoming.data),.m_keep(incoming.keep),.m_strb(incoming.strb),
+    .m_id(incoming.id),.m_dest(incoming.dest),.m_user(incoming.user),.malformed);
+
+  function automatic logic [A:0] gray(input logic [A:0] binary);
+    return binary^(binary>>1);
+  endfunction
+  // Opposite wrap phase at the same index inverts the two high Gray bits.
+  localparam logic [A:0] FULL_MASK={2'b11,{(A-1){1'b0}}};
+  assign packed_ready=s_link_rst_n && (wr_gray!=(rd_seen[STAGES-1]^FULL_MASK));
+  assign m_valid=m_link_rst_n && (rd_gray!=wr_seen[STAGES-1]);
+  assign {m_data,m_keep,m_strb,m_id,m_dest,m_user,m_last}=
+    m_valid?fifo[rd[A-1:0]]:'0;
+
+  always @(posedge s_clk or negedge s_link_rst_n) begin
+    if(!s_link_rst_n) begin
+      wr<='0; wr_gray<='0;
+      foreach(rd_seen[i]) rd_seen[i]<='0;
+    end else begin
+      rd_seen[0]<=rd_gray;
+      for(int i=1;i<STAGES;i++) rd_seen[i]<=rd_seen[i-1];
+      if(packed_valid===1 && packed_ready===1) begin
+        fifo[wr[A-1:0]]<=incoming;
+        wr<=wr+1'b1; wr_gray<=gray(wr+1'b1);
+      end
+    end
+  end
+  always @(posedge m_clk or negedge m_link_rst_n) begin
+    if(!m_link_rst_n) begin
+      rd<='0; rd_gray<='0;
+      foreach(wr_seen[i]) wr_seen[i]<='0;
+    end else begin
+      wr_seen[0]<=wr_gray;
+      for(int i=1;i<STAGES;i++) wr_seen[i]<=wr_seen[i-1];
+      if(m_valid===1 && m_ready===1) begin
+        rd<=rd+1'b1; rd_gray<=gray(rd+1'b1);
+      end
+    end
+  end
+endmodule

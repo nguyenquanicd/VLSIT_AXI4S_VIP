@@ -22,7 +22,7 @@ One ready policy per beat. Request data contains kept bytes. Mask and side carry
 
 ## Limits
 
-Use axi4s_width_adapter for different byte-aligned widths on one clock. Match USER mapping on each side. Size the UVM watchdog for the entire stream including stalls. See [extension API](extensions.md) for details. No qualification results.
+Select axi4s_width_adapter for one clock or axi4s_async_width_adapter for independent clocks. Match USER mapping on each side. Size the UVM watchdog for the entire stream including stalls. See [extension API](extensions.md) for details. No qualification results.
 
 ## Companion API
 

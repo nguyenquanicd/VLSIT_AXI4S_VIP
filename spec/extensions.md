@@ -6,7 +6,7 @@ Use axi4s_wide_source_if #(DW) with the same byte-aligned width on axi4s_respond
 
 ## Integration limits
 
-Use axi4s_width_adapter for different byte-aligned widths on one clock. Match USER mapping on each side. Size the UVM watchdog for the entire stream including stalls.
+Select axi4s_width_adapter for one clock or axi4s_async_width_adapter for independent clocks. Match USER mapping on each side. Size the UVM watchdog for the entire stream including stalls.
 
 Use the updated sim/axi4s_vip.f from the repository root with UVM compiled first. Additional standalone interfaces and modules require explicit instantiation. The default UVM agent does not automatically enable them. Run standalone tasks only while their pins have no other active driver. Provide external reset and timeout handling.
 

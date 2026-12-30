@@ -26,7 +26,8 @@ package axi4s_profile_pkg;
       bit last;
     } beat_t;
     beat_t stream[$];
-    int unsigned accepted_count;
+    int unsigned accepted_count,stall_cycles;
+    bit unstable,withdrawn,reset_abort;
     int status;
     virtual function void do_copy(uvm_object rhs);
       self_t source;
@@ -44,11 +45,15 @@ package axi4s_profile_pkg;
       user=source.user;
       stream=source.stream;
       accepted_count=source.accepted_count;
+      stall_cycles=source.stall_cycles; unstable=source.unstable;
+      withdrawn=source.withdrawn; reset_abort=source.reset_abort;
       status=source.status;
     endfunction
     virtual function bit do_compare(uvm_object rhs,uvm_comparer comparer);
       self_t other;
       if(!$cast(other,rhs) || other==null) return 0;
+      if(stall_cycles!=other.stall_cycles || unstable!=other.unstable ||
+         withdrawn!=other.withdrawn || reset_abort!=other.reset_abort) return 0;
       if(stream.size() || other.stream.size()) return stream===other.stream;
       if(data!==other.data) return 0;
       if(keep!==other.keep) return 0;
@@ -65,6 +70,10 @@ package axi4s_profile_pkg;
     virtual function void do_record(uvm_recorder recorder);
       super.do_record(recorder);
       recorder.record_string("transaction",convert2string());
+      recorder.record_field("stall_cycles",stall_cycles,32,UVM_DEC);
+      recorder.record_field("unstable",unstable,1,UVM_BIN);
+      recorder.record_field("withdrawn",withdrawn,1,UVM_BIN);
+      recorder.record_field("reset_abort",reset_abort,1,UVM_BIN);
     endfunction
     function new(string name="transfer_item");
       super.new(name);
@@ -123,15 +132,15 @@ package axi4s_profile_pkg;
     endtask
   endclass
 
-  class transfer_monitor #(int DW=64,IW=8,TW=8,UW=8) extends uvm_monitor;
-    typedef transfer_monitor #(DW,IW,TW,UW) self_t;
+  class beat_monitor #(int DW=64,IW=8,TW=8,UW=8, type VIF=virtual axi4s_wide_source_if #(DW,IW,TW,UW)) extends uvm_monitor;
+    typedef beat_monitor #(DW,IW,TW,UW,VIF) self_t;
     `uvm_component_param_utils(self_t)
-    typedef virtual axi4s_wide_source_if #(DW,IW,TW,UW) vif_t;
+    typedef VIF vif_t;
     typedef transfer_item #(DW,IW,TW,UW) item_t;
-    uvm_analysis_port #(item_t) observed;
+    uvm_analysis_port #(item_t) observed,interrupted;
     vif_t bus;
     function new(string name,uvm_component parent);
-      super.new(name,parent); observed=new("observed",this);
+      super.new(name,parent); observed=new("observed",this); interrupted=new("interrupted",this);
     endfunction
     function void build_phase(uvm_phase phase);
       super.build_phase(phase);
@@ -140,18 +149,52 @@ package axi4s_profile_pkg;
         `uvm_fatal("PROFILE","Missing monitor interface")
     endfunction
     task run_phase(uvm_phase phase);
+      item_t item;
+      logic [DW+DW/4+IW+TW+UW:0] baseline,current;
       forever begin
-        item_t item;
         @(bus.monitor_cb);
-        if(bus.monitor_cb.rst_n!==1 || !(bus.monitor_cb.tvalid===1 && bus.monitor_cb.tready===1)) continue;
-        item=item_t::type_id::create("sample");
+        if(bus.monitor_cb.rst_n!==1 || bus.monitor_cb.tvalid!==1) begin
+          if(item!=null) begin
+            item.reset_abort=bus.monitor_cb.rst_n!==1;
+            item.withdrawn=!item.reset_abort;
+            item.status=2; interrupted.write(item); item=null;
+          end
+          continue;
+        end
+        current={bus.monitor_cb.tdata,bus.monitor_cb.tkeep,bus.monitor_cb.tstrb,
+                 bus.monitor_cb.tid,bus.monitor_cb.tdest,bus.monitor_cb.tuser,bus.monitor_cb.tlast};
+        if(item==null) begin
+          item=item_t::type_id::create("sample"); baseline=current;
+        end else if(current!==baseline) item.unstable=1;
         item.id=bus.monitor_cb.tid; item.dest=bus.monitor_cb.tdest; item.user=bus.monitor_cb.tuser;
         item.data=bus.monitor_cb.tdata; item.strb=bus.monitor_cb.tstrb; item.keep=bus.monitor_cb.tkeep;
-        item.last=bus.monitor_cb.tlast; item.accepted_count=1;
-        item.status=(bus.monitor_cb.tstrb & ~bus.monitor_cb.tkeep)!==0;
-        observed.write(item);
+        item.last=bus.monitor_cb.tlast;
+        if($isunknown({bus.monitor_cb.tid,bus.monitor_cb.tdest,bus.monitor_cb.tlast,
+                       bus.monitor_cb.tkeep,bus.monitor_cb.tstrb,bus.monitor_cb.tready}) ||
+           (item.strb & ~item.keep)!==0 || item.unstable) item.status=1;
+        if(bus.monitor_cb.tready!==1) begin item.stall_cycles++; continue; end
+        item.accepted_count=1;
+        observed.write(item); item=null;
       end
     endtask
+  endclass
+
+  class transfer_monitor #(int DW=64,IW=8,TW=8,UW=8)
+      extends beat_monitor #(DW,IW,TW,UW,virtual axi4s_wide_source_if #(DW,IW,TW,UW));
+    typedef transfer_monitor #(DW,IW,TW,UW) self_t;
+    `uvm_component_param_utils(self_t)
+    function new(string name,uvm_component parent);
+      super.new(name,parent);
+    endfunction
+  endclass
+
+  class sink_monitor #(int DW=64,IW=8,TW=8,UW=8)
+      extends beat_monitor #(DW,IW,TW,UW,virtual axi4s_responder_if #(DW,IW,TW,UW));
+    typedef sink_monitor #(DW,IW,TW,UW) self_t;
+    `uvm_component_param_utils(self_t)
+    function new(string name,uvm_component parent);
+      super.new(name,parent);
+    endfunction
   endclass
 
   class source_agent #(int DW=64,IW=8,TW=8,UW=8) extends uvm_agent;

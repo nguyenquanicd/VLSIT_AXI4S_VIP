@@ -43,6 +43,10 @@ interface axi4s_responder_if #(parameter int DW=32,IW=8,TW=8,UW=8) (
 );
   timeunit 1ns; timeprecision 1ps;
   import axi4s_responder_pkg::*;
+  clocking monitor_cb @(posedge clk);
+    default input #1step;
+    input rst_n,tvalid,tready,tdata,tkeep,tstrb,tlast,tid,tdest,tuser;
+  endclocking
   mailbox #(packet) requests=new();
   mailbox #(packet) replies=new();
   bit blocking_reply=0;

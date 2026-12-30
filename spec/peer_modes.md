@@ -24,3 +24,8 @@ Design reference — AMBA AXI4-Stream. Runtime qualification is NOT_RUN. Stimulu
 ## Stream width conversion
 
 See [byte ordering, USER layout and partial transfers](width_adapter.md).
+
+
+## Independent stream clocks
+
+See [FIFO settings, reset propagation and sink observation](width_adapter.md#independent-clocks).

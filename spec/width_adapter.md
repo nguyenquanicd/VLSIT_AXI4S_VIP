@@ -1,6 +1,6 @@
 # AXI4-Stream width conversion
 
-Use axi4s_width_adapter between two synchronous endpoints or use axi4s_profile_pkg::width_converter to repack a transaction before sending it with a typed driver. Both paths use axi4s_packing_pkg::repacker. The pin adapter is a simulation component with registered outputs. It requires a common clock and active-low reset. It is not an independent RTL reference.
+Use axi4s_width_adapter between two synchronous endpoints or use axi4s_profile_pkg::width_converter to repack a transaction before sending it with a typed driver. Both paths use axi4s_packing_pkg::repacker. For separate clocks use axi4s_async_width_adapter. Both pin adapters are simulation components. Qualification requires an independent RTL reference.
 
 ## Byte and route rules
 
@@ -43,3 +43,40 @@ The UVM task and pin wiring illustrate separate uses. Supply the clock and reset
 Set per_byte_user on the sink before receiving a per-byte stream. UW must then be divisible by the sink lane count. Each kept byte in packet.data has a corresponding byte_strobe, byte_beat and byte_lane entry. Beat indices are zero based within the assembled route. Call packet.user_of_byte(index,chunks) to retrieve low-first 32-bit chunks of the associated USER field. Invalid indices return zero. The original mask and side queues preserve physical beat information including empty terminators.
 
 Size the watchdog for source acceptance and account separately for downstream drain. Runtime qualification remains pending.
+
+
+## Independent clocks
+
+axi4s_async_width_adapter runs the width adapter on s_clk, then queues complete MDW beats for m_clk. Metadata travels in the same FIFO entry as the data. Neither clock must be a multiple of the other. Assert reset before supplying traffic.
+
+* DEPTH is the FIFO depth in output beats and must be a power of two of at least two. CAPACITY still counts lanes in the source packer. SYNC_STAGES sets the number of receiving-domain stages for each Gray pointer and reset release. Its minimum is two. The pointer synchronization adds latency to both data visibility and feedback of free space.
+* Either active-low reset flushes both sides, including a stalled beat and a partially filled group. Connect s_link_rst_n and m_link_rst_n to the respective endpoints so they also discard partial packets. Reset release requires SYNC_STAGES local rising edges after both reset inputs go high. Resubmit interrupted packets from the beginning.
+* The source may finish handing data to the adapter before delivery. Wait for the receiving handshake on the final TLAST before ending a transfer scenario. malformed is sticky in the source clock domain. The model does not simulate metastability or replace implementation CDC signoff.
+
+### Integration with a 24-bit source and a 40-bit sink
+
+Supply both clocks and reset inputs. Start the sink through its responder or serve task once. Bind the sink observer to the same sink interface using the exact parameter tuple.
+
+~~~systemverilog
+  axi4s_profile_pkg::sink_monitor #(40,8,8,10) sink_observer;
+  logic s_clk,s_rst_n,m_clk,m_rst_n;
+  wire s_link_rst_n,m_link_rst_n;
+  wire ready,valid,last,accept,malformed;
+  wire [39:0] data;
+  wire [4:0] keep,strb;
+  wire [7:0] id,dest;
+  wire [9:0] user;
+  axi4s_wide_source_if #(24,8,8,6) src_bus(s_clk,s_link_rst_n,ready);
+  axi4s_async_width_adapter #(.DEPTH(8),.SYNC_STAGES(3),.SDW(24),.MDW(40),.U(2),.PER_BYTE(1)) bridge(
+    s_clk,s_rst_n,m_clk,m_rst_n,src_bus.tvalid,src_bus.tlast,ready,
+    src_bus.tdata,src_bus.tkeep,src_bus.tstrb,src_bus.tid,src_bus.tdest,src_bus.tuser,
+    valid,last,accept,data,keep,strb,id,dest,user,malformed,s_link_rst_n,m_link_rst_n);
+  axi4s_responder_if #(40,8,8,10) sink(m_clk,m_link_rst_n,valid,last,data,keep,strb,id,dest,user,accept);
+  initial sink.per_byte_user=1;
+~~~
+
+## Passive observation in each clock domain
+
+Use axi4s_profile_pkg::transfer_monitor with the wide source interface and axi4s_profile_pkg::sink_monitor with the responder interface. Set the virtual interface under vif for each monitor. Sampling uses the corresponding local rising edge. Neither monitor consumes responder policies.
+
+observed publishes accepted beats. stall_cycles counts earlier samples with VALID asserted and READY not high. unstable reports a change to the beat while stalled. Unknown qualifiers or READY, invalid strobes or instability set status 1. interrupted publishes a pending beat withdrawn before acceptance or discarded during reset, with status 2 and accepted_count zero. Inspect withdrawn and reset_abort to distinguish the two cases. Use local cycle counts only within their clock domain. Beat counts can differ after conversion.
