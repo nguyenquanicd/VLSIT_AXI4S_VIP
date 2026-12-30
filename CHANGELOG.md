@@ -64,3 +64,10 @@ Runtime qualification remains deferred.
 Set route_delays and clear continuous_ready. The key concatenates TID above TDEST. The target waits for TVALID before selecting the per-beat delay and falls back to next_reply on a miss. For route widths above 64 bits use the interface method directly with the full key. Unknown route or invalid qualifiers report code 2.
 
 See [response policy and reset behavior](spec/responder.md).
+
+
+## Parameterized UVM integration
+
+DW, IW, TW and UW specialize the sink interface. The typed post_key argument has IW+TW bits. With route_delays enabled, concatenate TID and TDEST without truncation. Use id_words and dest_words for the complete route in observations. The example route is 72 bits. The wide source is in axi4s_profile_pkg.
+
+See [interface types and example](spec/typed_uvm.md).

@@ -4,7 +4,7 @@ Parameterized stream sink with per-ID/destination interleaved assembly and progr
 
 ## Connection
 
-Compile sim/axi4s_vip.f with UVM. Use axi4s_responder_if on the peer side and connect external pins by name. clk is the reference clock and rst_n is asynchronous active low. The axi4s_responder component in axi4s_vip_pkg is a separate active component. Do not attach another active driver to its outputs. For non-default interface parameters, call serve directly from the testbench instead of using the default-width component.
+Compile sim/axi4s_vip.f with UVM. Use axi4s_responder_if on the peer side and connect external pins by name. clk is the reference clock and rst_n is asynchronous active low. The axi4s_responder component in axi4s_vip_pkg is a separate active component. Do not attach another active driver to its outputs. For non-default widths see the parameterized UVM integration guide.
 
 ~~~systemverilog
 // In the build phase of an environment that owns a virtual interface named bus
@@ -65,3 +65,10 @@ Call peer.post_key(key,response) or bus.post_key(key,response) before the select
 ### Reset and ownership
 
 Each observation is a packet snapshot with a monotonically increasing ticket and the current reset epoch. The UVM post method copies its argument. Configure flush_on_reset before service to discard pending requests and queued responses at an asserted reset during service. This includes any keyed policies, AXI read replies, UART mirror or USB endpoint queues present in this interface. Configuration tables and mapped storage remain separate. The default retains queued traffic. Direct users can call discard_queued while service is quiescent. Runtime qualification remains deferred.
+
+
+## Parameterized UVM integration
+
+DW, IW, TW and UW specialize the sink interface. The typed post_key argument has IW+TW bits. With route_delays enabled, concatenate TID and TDEST without truncation. Use id_words and dest_words for the complete route in observations. The example route is 72 bits. The wide source is in axi4s_profile_pkg.
+
+See [interface types and example](typed_uvm.md).
