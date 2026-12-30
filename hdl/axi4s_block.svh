@@ -46,3 +46,27 @@ task automatic capture_frame(
   tick(); sink_ready=0;
 
 endtask
+
+
+// Multiple packet contexts may interleave. Each context must finish at TLAST.
+task automatic routed_packet(input logic [31:0] data[$],sidebands[$],
+    input bit last_flags[$],input int unsigned gaps[$],output int unsigned status);
+  bit active[bit[15:0]];
+  status=1;
+  if(sink_on || !data.size() || sidebands.size()!=data.size() ||
+     last_flags.size()!=data.size() || (gaps.size() && gaps.size()!=data.size())) return;
+  foreach(sidebands[i]) begin
+    if($isunknown(sidebands[i]) || (sidebands[i][7:4]&~sidebands[i][3:0])) return;
+    if(last_flags[i]) active.delete(sidebands[i][31:16]);
+    else active[sidebands[i][31:16]]=1;
+  end
+  if(active.num()) return;
+  foreach(data[i]) begin
+    if(gaps.size()) repeat(gaps[i]) tick();
+    {drv_tid,drv_tdest,drv_tuser,drv_tstrb,drv_tkeep}=sidebands[i];
+    drv_tdata=data[i]; drv_tlast=last_flags[i]; drv_tvalid=1;
+    do sample_edge(); while(tready!==1);
+    tick(); drv_tvalid=0;
+  end
+  status=0;
+endtask

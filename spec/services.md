@@ -1,0 +1,28 @@
+# AXI4S sequenced operations
+
+Source mode only. Sidebands pack ID, DEST, USER, STRB and KEEP from most to least significant. Each ID and DEST pair must close with LAST. Optional p_gaps counts idle ticks before each beat.
+
+## Example inside a UVM task
+
+```systemverilog
+axi4s_routed_packet_seq s = new();
+s.command.p_data='{1,2,3};
+s.command.p_sidebands='{32'h010200ff,32'h020300ff,32'h010200ff};
+s.command.p_last_flags='{0,1,1};
+s.start(agent.sequencer);
+```
+
+[Service commands](../uvm/axi4s_services.svh)
+
+| Sequence | Inputs | In/out | Outputs |
+|---|---|---|---|
+| axi4s_routed_packet_seq | p_data, p_sidebands, p_last_flags, p_gaps | — | p_status |
+
+## Dependent operations
+
+Queue distinct axi4s_item instances or the corresponding command classes (replace the final _seq with _cmd) in axi4s_chain_seq.requests. The sequence locks the sequencer, clones each request and stores the completed copy in results. Override prepare_step to consume earlier results before sending the next request. first_error is zero based and defaults to −1. Set stop_on_error to zero to continue after a device error. Reset or watchdog abort always stops the chain.
+
+Each service uses the existing active driver's hooks and watchdog. Configure all arguments explicitly. Use command.completion and command.status first. Output and in/out arguments may be stale after cancellation. Inspect protocol fields for device outcomes. Sequencer ownership does not imply a continuous chip select or a bus lock.
+
+
+Runtime qualification remains deferred.

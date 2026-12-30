@@ -8,6 +8,7 @@ class axi4s_driver extends uvm_driver #(axi4s_item);
   virtual function void post_drive(axi4s_item item);
   endfunction
   task run_phase(uvm_phase phase);
+    axi4s_service_item service;
     bit done,reset_seen;
     cfg.vif.sink_on=cfg.sink_mode;
     cfg.vif.idle();
@@ -31,7 +32,8 @@ class axi4s_driver extends uvm_driver #(axi4s_item);
                 cfg.vif.drv_tvalid=1; cfg.vif.drv_tkeep=0; cfg.vif.drv_tstrb=1; cfg.vif.drv_tlast=1;
                 cfg.vif.tick();
                 cfg.vif.idle();
-              end else if(req.capture)
+              end else if($cast(service,req)) service.execute(cfg.vif);
+              else if(req.capture)
                 cfg.vif.capture_frame(req.words,req.responses,req.status);
               else if(req.extended_mode)
                 cfg.vif.transfer_block(req.opt_id, req.opt_dest, req.opt_user, req.opt_gap,

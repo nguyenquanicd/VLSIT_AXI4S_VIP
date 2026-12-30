@@ -42,3 +42,8 @@ Observed fields include id, dest. These are coverage definitions. No coverage pe
 - [uvm/axi4s_monitor.svh](../uvm/axi4s_monitor.svh)
 - [uvm/axi4s_vip_pkg.sv](../uvm/axi4s_vip_pkg.sv)
 - [uvm/seq/axi4s_library.svh](../uvm/seq/axi4s_library.svh)
+
+
+## Sequenced operations
+
+See [multi-step UVM operations](services.md) for command fields and an example.

@@ -58,5 +58,9 @@
     "id",
     "dest"
   ],
-  "injection": "ILLEGAL_STROBE"
+  "injection": "ILLEGAL_STROBE",
+  "service_sequences": [
+    "axi4s_routed_packet_seq",
+    "axi4s_chain_seq"
+  ]
 }
