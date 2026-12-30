@@ -27,7 +27,7 @@ Set transaction.capture to 1. It takes priority over extended_mode. Set cfg.sink
 
 Parameterized sink with interleaved packet reconstruction. Use a dedicated responder interface to collect packets independently per TID/TDEST. Do not activate another sink on the same TREADY.
 
-Each lane carries a whole byte. Match source and sink parameter values. The original fixed-width UVM agent remains available. See [responder usage](responder.md).
+Use matching byte-aligned widths on source and sink. Size the UVM watchdog for the entire stream including stalls. See [responder usage](responder.md).
 
 
 ## Extended profile
@@ -43,3 +43,8 @@ See the [profile API and configuration](profiles.md). Runtime qualification is d
 ## Back-to-back stream transfers and multiword IDs
 
 See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.
+
+
+## UVM multi-beat streaming with per-beat routing
+
+See the [combined mode API](combinations.md). Runtime qualification is deferred.

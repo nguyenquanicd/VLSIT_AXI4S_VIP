@@ -6,7 +6,7 @@ Create axi4s_profile_pkg::source_agent #(DW,IW,TW,UW). Set vif using a matching 
 
 ## Integration
 
-Each lane carries a whole byte. Match source and sink parameter values. The original fixed-width UVM agent remains available.
+Use matching byte-aligned widths on source and sink. Size the UVM watchdog for the entire stream including stalls.
 
 Use sim/axi4s_vip.f from the VIP root with the UVM library available. Instantiate optional interfaces explicitly. Assign one owner per driven signal and provide reset and a testbench timeout.
 
@@ -26,3 +26,8 @@ Design reference — AMBA AXI4-Stream. Runtime qualification is NOT_RUN. Stimulu
 ## Back-to-back stream transfers and multiword IDs
 
 See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.
+
+
+## UVM multi-beat streaming with per-beat routing
+
+See the [combined mode API](combinations.md). Runtime qualification is deferred.

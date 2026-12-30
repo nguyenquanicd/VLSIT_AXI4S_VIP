@@ -6,7 +6,7 @@ Use axi4s_wide_source_if #(DW) with the same byte-aligned width on axi4s_respond
 
 ## Integration limits
 
-Each lane carries a whole byte. Match source and sink parameter values. The original fixed-width UVM agent remains available.
+Use matching byte-aligned widths on source and sink. Size the UVM watchdog for the entire stream including stalls.
 
 Use the updated sim/axi4s_vip.f from the repository root with UVM compiled first. Additional standalone interfaces and modules require explicit instantiation. The default UVM agent does not automatically enable them. Run standalone tasks only while their pins have no other active driver. Provide external reset and timeout handling.
 
@@ -30,3 +30,8 @@ See the [profile API and configuration](profiles.md). Runtime qualification is d
 ## Back-to-back stream transfers and multiword IDs
 
 See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.
+
+
+## UVM multi-beat streaming with per-beat routing
+
+See the [combined mode API](combinations.md). Runtime qualification is deferred.

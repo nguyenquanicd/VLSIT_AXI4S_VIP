@@ -1,0 +1,21 @@
+# AXI4-Stream · UVM multi-beat streaming with per-beat routing
+
+## Usage
+
+Populate transfer_item.stream with packed beat_t records. The profile driver sends them in order on consecutive handshakes and holds the active record under stalls. Each record has independent data, keep, strb, id, dest, user and last. Empty streams select the scalar API. Inspect accepted_count after item completion. Enable continuous_ready on the sink for uninterrupted reception.
+
+## Integration
+
+Use matching byte-aligned widths on source and sink. Size the UVM watchdog for the entire stream including stalls.
+
+Use sim/axi4s_vip.f from the VIP root with the UVM library available. Instantiate optional interfaces explicitly. Assign one owner per driven signal and provide reset and a testbench timeout.
+
+## Implementation
+
+- [uvm/axi4s_profile_pkg.sv](../uvm/axi4s_profile_pkg.sv)
+
+See [advanced modes](modes.md), [profile API](profiles.md), [earlier extensions](extensions.md), [responder](responder.md) and [transfer tasks](block_api.md).
+
+## Status
+
+Design reference — AMBA AXI4-Stream. Runtime qualification is NOT_RUN. Stimulus policies cannot serve as independent RTL DUTs.

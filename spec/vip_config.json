@@ -3,7 +3,7 @@
   "tag": "axi4s",
   "protocol": "AXI4-Stream",
   "scope": "Multi-beat source packets, TKEEP/TSTRB, byte validity, TID/TDEST/TUSER and backpressure, active packet sink with configurable ready delay",
-  "deferred": "Each lane carries a whole byte. Match source and sink parameter values. The original fixed-width UVM agent remains available.",
+  "deferred": "Use matching byte-aligned widths on source and sink. Size the UVM watchdog for the entire stream including stalls.",
   "outputs": {
     "tvalid": 1,
     "tdata": 32,
@@ -38,5 +38,6 @@
   "role_extension": "Parameterized sink with interleaved packet reconstruction",
   "extensions": "Parameterized source and sink with packet reassembly",
   "profile": "Wide UVM stream source with typed sidebands",
-  "advanced_modes": "Back-to-back stream transfers and multiword IDs"
+  "advanced_modes": "Back-to-back stream transfers and multiword IDs",
+  "combinations": "UVM multi-beat streaming with per-beat routing"
 }

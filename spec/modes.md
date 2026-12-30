@@ -6,7 +6,7 @@ Use positive IW and TW on both sides. Read id_words and dest_words as low-first 
 
 ## Integration
 
-Each lane carries a whole byte. Match source and sink parameter values. The original fixed-width UVM agent remains available.
+Use matching byte-aligned widths on source and sink. Size the UVM watchdog for the entire stream including stalls.
 
 Use sim/axi4s_vip.f from the VIP root with the UVM library available. Instantiate optional interfaces explicitly. Assign one owner per driven signal and provide reset and a testbench timeout.
 
@@ -20,3 +20,8 @@ See [profile API](profiles.md), [earlier extensions](extensions.md), [responder]
 ## Status
 
 Design reference — AMBA AXI4-Stream. Runtime qualification is NOT_RUN. Stimulus policies cannot serve as independent RTL DUTs.
+
+
+## UVM multi-beat streaming with per-beat routing
+
+See the [combined mode API](combinations.md). Runtime qualification is deferred.

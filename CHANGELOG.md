@@ -25,3 +25,8 @@ See the [profile API and configuration](spec/profiles.md). Runtime qualification
 ## Back-to-back stream transfers and multiword IDs
 
 See the [advanced mode API and configuration](spec/modes.md). Runtime qualification is deferred.
+
+
+## UVM multi-beat streaming with per-beat routing
+
+See the [combined mode API](spec/combinations.md). Runtime qualification is deferred.

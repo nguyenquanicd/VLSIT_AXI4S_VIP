@@ -22,7 +22,7 @@ One ready policy per beat. Request data contains kept bytes. Mask and side carry
 
 ## Limits
 
-Each lane carries a whole byte. Match source and sink parameter values. The original fixed-width UVM agent remains available. See [extension API](extensions.md) for details. No qualification results.
+Use matching byte-aligned widths on source and sink. Size the UVM watchdog for the entire stream including stalls. See [extension API](extensions.md) for details. No qualification results.
 
 ## Companion API
 
@@ -44,3 +44,8 @@ See the [profile API and configuration](profiles.md). Runtime qualification is d
 ## Back-to-back stream transfers and multiword IDs
 
 See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.
+
+
+## UVM multi-beat streaming with per-beat routing
+
+See the [combined mode API](combinations.md). Runtime qualification is deferred.

@@ -16,6 +16,17 @@ package axi4s_profile_pkg;
     rand bit [UW-1:0] user;
     constraint valid_bytes { (strb & ~keep)==0; }
 
+    // Optional ordered beat list, including multiple TLAST markers.
+    typedef struct packed {
+      logic [DW-1:0] data;
+      logic [DW/8-1:0] keep,strb;
+      logic [IW-1:0] id;
+      logic [TW-1:0] dest;
+      logic [UW-1:0] user;
+      bit last;
+    } beat_t;
+    beat_t stream[$];
+    int unsigned accepted_count;
     int status;
     function new(string name="transfer_item");
       super.new(name);
@@ -46,7 +57,22 @@ package axi4s_profile_pkg;
         fork
           begin
             bit accepted;
-            bus.beat(req.data,req.keep,req.strb,req.last,req.id,req.dest,req.user,accepted);
+            req.accepted_count=0;
+            if(req.stream.size()) begin
+              @(negedge bus.clk);
+              foreach(req.stream[i]) begin
+                if(bus.rst_n!==1 || (req.stream[i].strb & ~req.stream[i].keep)!==0) break;
+                {bus.tdata,bus.tkeep,bus.tstrb,bus.tid,bus.tdest,bus.tuser,bus.tlast}=req.stream[i];
+                bus.tvalid=1;
+                do @(posedge bus.clk); while(bus.rst_n===1 && bus.tready!==1);
+                if(bus.rst_n!==1) break;
+                req.accepted_count++; @(negedge bus.clk);
+              end
+              bus.tvalid=0; accepted=req.accepted_count==req.stream.size();
+            end else begin
+              bus.beat(req.data,req.keep,req.strb,req.last,req.id,req.dest,req.user,accepted);
+              req.accepted_count=accepted;
+            end
             req.status=accepted?0:2;
             done=1;
           end
