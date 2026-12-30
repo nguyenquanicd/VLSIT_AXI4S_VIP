@@ -18,15 +18,19 @@ Declare peer as axi4s_vip_pkg::axi4s_responder. The enclosing test owns phase ob
 
 Use axi4s_responder_pkg::packet for exchanges. The fields data, mask and side are 32-bit queues. Transfer ownership after posting. The default next_reply policy consumes a preloaded bus.replies entry or returns an empty zero-delay packet. Set blocking_reply only when a policy is ready to supply packets before their deadline. Missing data reads as zero. A reset cancels the in-flight task. Queue contents persist across reset so the testbench must remove stale policy entries before deassertion.
 
-One ready policy per beat. Request data contains kept bytes. Mask records TKEEP per beat. Side entries alternate TSTRB and TUSER. The sink inserts one idle cycle between beats.
+One ready policy per beat. Request data contains kept bytes. Mask and side carry ceil(DW/256) low-to-high chunks of TKEEP and TSTRB per beat. A TUSER entry follows each set of TSTRB chunks. The sink inserts one idle cycle between beats.
 
 ## Limits
 
-Byte-aligned sink up to 256 bits. Existing source remains 32 bits. This source has no qualification evidence. It is stimulus and observation infrastructure. An external independent RTL implementation remains necessary for qualification.
-
+The standalone datapath requires DW divisible by 8. The original UVM transaction API stays 32-bit. TID, TDEST and TUSER are eight bits. See [extension API](extensions.md) for details. No qualification results.
 
 ## Companion API
 
 Use a dedicated responder interface to collect packets independently per TID/TDEST. Do not activate another sink on the same TREADY.
 
 Use standalone interface tasks only with the corresponding driver quiescent, reset released and an external timeout. Do not run a second service loop on the same pins.
+
+
+## Extended profile
+
+[Parameterized source and sink with packet reassembly](extensions.md). The extended profile documents optional modes beyond the baseline above. Verification is deferred.

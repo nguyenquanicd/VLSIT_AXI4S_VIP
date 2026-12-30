@@ -27,4 +27,9 @@ Set transaction.capture to 1. It takes priority over extended_mode. Set cfg.sink
 
 Parameterized sink with interleaved packet reconstruction. Use a dedicated responder interface to collect packets independently per TID/TDEST. Do not activate another sink on the same TREADY.
 
-Initiator remains 32-bit. Sink supports byte multiples through 256 bits. See [responder usage](responder.md).
+The standalone datapath requires DW divisible by 8. The original UVM transaction API stays 32-bit. TID, TDEST and TUSER are eight bits. See [responder usage](responder.md).
+
+
+## Extended profile
+
+[Parameterized source and sink with packet reassembly](extensions.md). The extended profile documents optional modes beyond the baseline above. Verification is deferred.

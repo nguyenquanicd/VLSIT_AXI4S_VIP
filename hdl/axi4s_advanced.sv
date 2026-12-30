@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: Apache-2.0
+
+interface axi4s_wide_source_if #(parameter int DW=64)(input logic clk,rst_n,tready);
+  timeunit 1ns; timeprecision 1ps;
+  logic [DW-1:0] tdata;
+  logic [DW/8-1:0] tkeep,tstrb;
+  logic [7:0] tid,tdest,tuser;
+  logic tvalid=0,tlast;
+  initial if(DW%8 || DW<8) $fatal(1,"AXIS requires whole bytes");
+  task automatic beat(input logic [DW-1:0] d,input logic [DW/8-1:0] keep,strb,
+      input bit last,input bit [7:0] id,dest,user,output bit accepted);
+    accepted=0;
+    if((strb & ~keep)!==0) return;
+    @(negedge clk); if(!rst_n) return;
+    tdata=d; tkeep=keep; tstrb=strb; tlast=last; tid=id; tdest=dest; tuser=user; tvalid=1;
+    do @(posedge clk); while(rst_n===1 && tready!==1);
+    accepted=rst_n===1;
+    @(negedge clk); tvalid=0;
+  endtask
+  task automatic send_bytes(input logic [7:0] payload[$],input bit [7:0] id,dest,user,
+                            output bit ok);
+    logic [DW-1:0] v; logic [DW/8-1:0] mask; int i;
+    i=0;
+    do begin
+      mask=0; v=0;
+      for(int j=0;j<DW/8 && i<payload.size();j++) begin
+        v[j*8+:8]=payload[i++]; mask[j]=1;
+      end
+      beat(v,mask,mask,i==payload.size(),id,dest,user,ok);
+      if(!ok) return;
+    end while(i<payload.size());
+  endtask
+endinterface

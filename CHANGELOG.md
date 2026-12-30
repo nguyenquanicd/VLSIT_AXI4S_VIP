@@ -10,3 +10,8 @@ Multi-beat source packets, TKEEP/TSTRB, byte validity, TID/TDEST/TUSER and backp
 ## Responder extension
 
 Parameterized stream sink with per-ID/destination interleaved assembly and programmable backpressure. [Integration and limitations](spec/responder.md). Verification deferred.
+
+
+## Unreleased extended profile
+
+Parameterized source and sink with packet reassembly. See [integration notes](spec/extensions.md).

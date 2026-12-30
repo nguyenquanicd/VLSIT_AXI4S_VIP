@@ -38,7 +38,7 @@ interface axi4s_responder_if #(parameter int DW=32) (
 
   packet streams[bit [15:0]];
   bit [15:0] key;
-  initial if(DW<8 || DW>256 || DW%8) $fatal(1,"Invalid AXIS width");
+  initial if(DW<8 || DW%8) $fatal(1,"Invalid AXIS width");
 
   task automatic idle();
     tready=0; streams.delete();
@@ -55,7 +55,9 @@ interface axi4s_responder_if #(parameter int DW=32) (
       q=new(); q.id=tid; q.address=tdest; streams[key]=q;
     end
     q=streams[key]; q.count++;
-    q.mask.push_back(tkeep); q.side.push_back(tstrb); q.side.push_back(tuser);
+    for(int k=0;k<DW/8;k+=32) begin
+      q.mask.push_back(tkeep>>k); q.side.push_back(tstrb>>k);
+    end q.side.push_back(tuser);
     for(int i=0;i<DW/8;i++) if(tkeep[i]) q.data.push_back(tdata[i*8+:8]);
     if(tlast) begin requests.put(q); streams.delete(key); end
     @(negedge clk); tready=0;

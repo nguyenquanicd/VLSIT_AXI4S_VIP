@@ -31,4 +31,9 @@ Parameterized stream sink with per-ID/destination interleaved assembly and progr
 
 Use a dedicated responder interface to collect packets independently per TID/TDEST. Do not activate another sink on the same TREADY.
 
-**Current limits** — Initiator remains 32-bit. Sink supports byte multiples through 256 bits.
+**Current limits** — The standalone datapath requires DW divisible by 8. The original UVM transaction API stays 32-bit. TID, TDEST and TUSER are eight bits.
+
+
+## Extended profile
+
+[Parameterized source and sink with packet reassembly](spec/extensions.md). The extended profile documents optional modes beyond the baseline above. Verification is deferred.

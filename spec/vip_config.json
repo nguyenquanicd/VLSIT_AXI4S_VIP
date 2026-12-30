@@ -3,7 +3,7 @@
   "tag": "axi4s",
   "protocol": "AXI4-Stream",
   "scope": "Multi-beat source packets, TKEEP/TSTRB, byte validity, TID/TDEST/TUSER and backpressure, active packet sink with configurable ready delay",
-  "deferred": "Initiator remains 32-bit. Sink supports byte multiples through 256 bits.",
+  "deferred": "The standalone datapath requires DW divisible by 8. The original UVM transaction API stays 32-bit. TID, TDEST and TUSER are eight bits.",
   "outputs": {
     "tvalid": 1,
     "tdata": 32,
@@ -35,5 +35,6 @@
   },
   "capture": "Use a dedicated sink interface instance. Connect incoming payload and control pins with continuous assignments and leave the external TREADY driver disconnected. Set ready_delay on the interface before capture. Each response packs TID, TDEST, TUSER, TSTRB and TKEEP. TREADY stays low between packets.",
   "responder": "Parameterized stream sink with per-ID/destination interleaved assembly and programmable backpressure",
-  "role_extension": "Parameterized sink with interleaved packet reconstruction"
+  "role_extension": "Parameterized sink with interleaved packet reconstruction",
+  "extensions": "Parameterized source and sink with packet reassembly"
 }
