@@ -16,3 +16,7 @@ The example locks output zero and uses beat arbitration on output one. Both outp
 
 
 Runtime qualification remains NOT_RUN.
+
+## Per-output FIFO bypass
+
+See [Select AXI stream FIFO bypass separately for each switch output](switch_bypass.md). Runtime qualification remains NOT_RUN.

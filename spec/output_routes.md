@@ -47,3 +47,7 @@ Simulation and independent RTL qualification are pending.
 ## Per-output packet arbitration
 
 See [Arbitrate AXI stream packets independently on selected switch outputs](packet_arbitration.md). Runtime qualification remains NOT_RUN.
+
+## Per-output FIFO bypass
+
+See [Select AXI stream FIFO bypass separately for each switch output](switch_bypass.md). Runtime qualification remains NOT_RUN.

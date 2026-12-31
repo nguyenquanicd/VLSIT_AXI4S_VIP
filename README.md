@@ -133,3 +133,7 @@ See [Preserve source beat boundaries in AXI stream width conversion](spec/beat_b
 ## Per-output packet arbitration
 
 See [Arbitrate AXI stream packets independently on selected switch outputs](spec/packet_arbitration.md). Runtime qualification remains NOT_RUN.
+
+## Per-output FIFO bypass
+
+See [Select AXI stream FIFO bypass separately for each switch output](spec/switch_bypass.md). Runtime qualification remains NOT_RUN.

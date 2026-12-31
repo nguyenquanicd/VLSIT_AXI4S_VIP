@@ -329,7 +329,8 @@ module axi4s_switch #(
   parameter bit LOCAL_IDS=0,
   parameter logic [MW-1:0] PORT_BASE[NM][NS]='{default:'{default:'0}},
   parameter int unsigned WEIGHT[NM][NS]='{default:'{default:1}},
-  parameter bit [NM-1:0] PACKET_LOCK='0
+  parameter bit [NM-1:0] PACKET_LOCK='0,
+  parameter bit [NM-1:0] BYPASS_PORTS={NM{OUTPUT_BYPASS}}
 )(
   input logic clk,rst_n,
   input logic [NS-1:0] s_valid,s_last,
@@ -459,6 +460,7 @@ module axi4s_switch #(
     for(int j=0;j<NM;j++) if($isunknown({BASE[j],MASK[j]}))
       $fatal(1,"Unknown stream switch mapping");
   end
+  localparam bit COMPACT_FIFO=|BYPASS_PORTS;
   for(genvar i=0;i<NS;i++) assign s_ready[i]=rst_n && used[i]<DEPTH;
 
   always @(posedge clk or negedge rst_n) begin
@@ -497,7 +499,7 @@ module axi4s_switch #(
             eligible=remaining[src][slot][j] &&
                      (!locked[j] || (fifo[src][slot].id==locked_id[j] &&
                                      fifo[src][slot].dest==locked_dest[j]));
-            if(eligible || !OUTPUT_BYPASS) break;
+            if(eligible || !BYPASS_PORTS[j]) break;
             offset++;
           end
           if(!eligible) continue;
@@ -532,7 +534,7 @@ module axi4s_switch #(
       foreach(used[i]) begin
         pop=used[i]!=0 && !remaining[i][head[i]];
         insert_at=tail[i]; retained=0;
-        if(OUTPUT_BYPASS) begin
+        if(COMPACT_FIFO) begin
           // Stable compaction removes fully delivered beats behind a
           // stalled head. All RHS reads precede the nonblocking updates.
           for(int k=0;k<used[i];k++) begin
@@ -560,10 +562,10 @@ module axi4s_switch #(
             fifo[i][insert_at]<={s_data[i],s_keep[i],s_strb[i],s_id[i],
                                 s_dest[i],s_user[i],s_last[i]};
             owed[i][insert_at]<=targets;
-            if(!OUTPUT_BYPASS) tail[i]<=(tail[i]+1)%DEPTH;
+            if(!COMPACT_FIFO) tail[i]<=(tail[i]+1)%DEPTH;
           end
         end
-        if(OUTPUT_BYPASS) used[i]<=retained+push;
+        if(COMPACT_FIFO) used[i]<=retained+push;
         else case({push,pop})
           2'b10: used[i]<=used[i]+1;
           2'b01: used[i]<=used[i]-1;
