@@ -39,3 +39,7 @@ See [routing and null transfers](switch.md) for independent output arbitration, 
 ## Switch configuration
 
 See [compact ID mapping and independent output scheduling](switch_ids.md) for restricted source ranges, inverse lookup and multicast queue behavior.
+
+## Byte scheduling
+
+See [Schedule typed streams by byte deficit with packet locking and source gaps](byte_scheduling.md). Runtime qualification remains NOT_RUN.

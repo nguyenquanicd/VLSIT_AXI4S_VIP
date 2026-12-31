@@ -26,6 +26,7 @@ package axi4s_profile_pkg;
       logic last;
     } beat_t;
     beat_t stream[$];
+    int unsigned gaps[$]; // idle cycles before each explicit beat
     int status;
     // Preserve position bytes and their offsets, including X/Z on TDATA.
     // Explicit streams may contain zero transfers after null suppression.
@@ -61,6 +62,7 @@ package axi4s_profile_pkg;
       id=source.id;
       dest=source.dest;
       user=source.user;
+      gaps=source.gaps;
       stream=source.stream; stream_only=source.stream_only;
       accepted_count=source.accepted_count;
       stall_cycles=source.stall_cycles; unstable=source.unstable;
@@ -70,6 +72,7 @@ package axi4s_profile_pkg;
     virtual function bit do_compare(uvm_object rhs,uvm_comparer comparer);
       self_t other;
       if(!$cast(other,rhs) || other==null) return 0;
+      if(gaps!==other.gaps) return 0;
       if(status!=other.status || accepted_count!=other.accepted_count) return 0;
       if(stall_cycles!=other.stall_cycles || unstable!=other.unstable ||
          withdrawn!=other.withdrawn || reset_abort!=other.reset_abort) return 0;
@@ -110,6 +113,61 @@ package axi4s_profile_pkg;
     item_t inputs[$],command;
     int unsigned quantum[$],accepted[$];
     int unsigned owner[$];
+    bit byte_weighted,packet_atomic;
+    longint unsigned accepted_bytes[$];
+    int unsigned accepted_packets[$];
+
+    function void append_beat(input int i,j);
+      command.stream.push_back(inputs[i].stream[j]);
+      command.gaps.push_back(inputs[i].gaps.size()?inputs[i].gaps[j]:0);
+      owner.push_back(i);
+    endfunction
+
+    // Keep credit across turns. Skip whole rounds in which no unit can fit.
+    function void schedule_bytes();
+      longint unsigned credit[],cost[],skip;
+      int cursor[],limit[];
+      int remaining;
+      remaining=inputs.size();
+      credit=new[remaining]; cost=new[remaining];
+      cursor=new[remaining]; limit=new[remaining];
+      while(remaining) begin
+        skip='1;
+        foreach(inputs[i]) begin
+          int unsigned grant;
+          if(cursor[i]==inputs[i].stream.size()) continue;
+          grant=quantum.size()?quantum[i]:DW/8;
+          credit[i]+=grant;
+          while(cursor[i]<inputs[i].stream.size()) begin
+            if(cursor[i]==limit[i]) begin
+              cost[i]=0;
+              do begin
+                beat_t b=inputs[i].stream[limit[i]];
+                int n=$countones(b.keep);
+                cost[i]+=(n?n:1);
+                limit[i]++;
+                if(b.last) break;
+              end while(packet_atomic);
+            end
+            if(cost[i]>credit[i]) begin
+              longint unsigned extra;
+              extra=(cost[i]-credit[i]-1)/grant;
+              if(extra<skip) skip=extra;
+              break;
+            end
+            credit[i]-=cost[i];
+            while(cursor[i]<limit[i]) begin
+              append_beat(i,cursor[i]);
+              cursor[i]++;
+            end
+          end
+          if(cursor[i]==inputs[i].stream.size()) remaining--;
+        end
+        if(remaining && skip) foreach(inputs[i])
+          if(cursor[i]<inputs[i].stream.size())
+            credit[i]+=skip*(quantum.size()?quantum[i]:DW/8);
+      end
+    endfunction
     int status;
     function new(string name="interleave_seq");
       super.new(name);
@@ -118,6 +176,8 @@ package axi4s_profile_pkg;
       bit seen[route_t];
       int cursor[];
       int remaining;
+      longint unsigned beats;
+      beats=0; accepted_bytes.delete(); accepted_packets.delete();
       status=1; command=null;
       owner.delete(); accepted.delete();
       if(!inputs.size() || (quantum.size() && quantum.size()!=inputs.size())) return 0;
@@ -125,6 +185,10 @@ package axi4s_profile_pkg;
         route_t key;
         item_t src=inputs[i];
         if(src==null || !src.stream.size() || src.stream[$].last!==1) return 0;
+        if(src.gaps.size() && src.gaps.size()!=src.stream.size()) return 0;
+        if(byte_weighted && quantum.size() && !quantum[i]) return 0;
+        beats+=src.stream.size();
+        if(beats>32'h7fffffff) return 0;
         key={src.stream[0].id,src.stream[0].dest};
         if(seen.exists(key)) return 0;
         seen[key]=1;
@@ -136,15 +200,18 @@ package axi4s_profile_pkg;
       end
       command=new("interleaved");
       cursor=new[inputs.size()]; remaining=inputs.size();
-      repeat(inputs.size()) accepted.push_back(0);
+      repeat(inputs.size()) begin
+        accepted.push_back(0); accepted_bytes.push_back(0); accepted_packets.push_back(0);
+      end
+      if(byte_weighted) begin schedule_bytes(); status=0; return 1; end
       while(remaining) begin
         foreach(inputs[i]) begin
           int unsigned grant;
           if(cursor[i]>=inputs[i].stream.size()) continue;
-          grant=quantum.size()?quantum[i]:1;
+          grant=packet_atomic?0:(quantum.size()?quantum[i]:1);
           do begin
             beat_t b=inputs[i].stream[cursor[i]];
-            command.stream.push_back(b); owner.push_back(i); cursor[i]++;
+            append_beat(i,cursor[i]); cursor[i]++;
             if(b.last) break;
             if(grant) begin
               grant--;
@@ -160,7 +227,11 @@ package axi4s_profile_pkg;
       if(!plan()) return;
       start_item(command); finish_item(command);
       status=command.status;
-      for(int i=0;i<command.accepted_count && i<owner.size();i++) accepted[owner[i]]++;
+      for(int i=0;i<command.accepted_count && i<owner.size();i++) begin
+        accepted[owner[i]]++;
+        accepted_bytes[owner[i]]+=$countones(command.stream[i].keep);
+        if(command.stream[i].last) accepted_packets[owner[i]]++;
+      end
     endtask
   endclass
 
@@ -186,6 +257,9 @@ package axi4s_profile_pkg;
         seq_item_port.get_next_item(req);
         done=0;
         req.accepted_count=0; req.reset_abort=0; req.stall_cycles=0;
+        if(req.gaps.size() && req.gaps.size()!=req.stream.size()) begin
+          req.status=1; seq_item_port.item_done(); continue;
+        end
         if(req.stream_only && !req.stream.size()) begin
           req.status=0;
           seq_item_port.item_done();
@@ -198,6 +272,10 @@ package axi4s_profile_pkg;
               @(negedge bus.clk);
               foreach(req.stream[i]) begin
                 if(bus.rst_n!==1 || (req.stream[i].strb & ~req.stream[i].keep)!==0) break;
+                if(req.gaps.size() && req.gaps[i]) begin
+                  bus.tvalid=0;
+                  repeat(req.gaps[i]) @(negedge bus.clk);
+                end
                 {bus.tdata,bus.tkeep,bus.tstrb,bus.tid,bus.tdest,bus.tuser,bus.tlast}=req.stream[i];
                 bus.tvalid=1;
                 do @(posedge bus.clk); while(bus.rst_n===1 && bus.tready!==1);

@@ -40,3 +40,7 @@ See [output routing and weighted grants](output_routes.md) for source connectivi
 ## Segmented reception
 
 Use [segment delivery and consumer credits](segments.md) to stream long interleaved frames through the pin or UVM responder. Both controls default to zero.
+
+## Byte scheduling
+
+See [Schedule typed streams by byte deficit with packet locking and source gaps](byte_scheduling.md). Runtime qualification remains NOT_RUN.

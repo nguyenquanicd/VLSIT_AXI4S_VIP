@@ -117,3 +117,7 @@ Added 3 optional [pin assertions and trigger covers](spec/wide_checks.md) for ax
 ## Segmented reception
 
 Use [segment delivery and consumer credits](spec/segments.md) to stream long interleaved frames through the pin or UVM responder. Both controls default to zero.
+
+## Byte scheduling
+
+See [Schedule typed streams by byte deficit with packet locking and source gaps](spec/byte_scheduling.md). Runtime qualification remains NOT_RUN.
