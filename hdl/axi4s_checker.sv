@@ -21,4 +21,15 @@ interface axi4s_checker(
   a_axi4s_metadata: assert property (@(posedge clk) disable iff (rst_n!==1'b1)
     tvalid |-> !$isunknown({tid,tdest,tlast,tkeep,tstrb}))
     else $error("AXI4S_UNKNOWN_METADATA");
+
+  // Opt in before releasing reset. These checks assume connected pins.
+  bit strict_pins=0;
+  a_axi4s_handshake: assert property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (1) |-> (!$isunknown({tvalid,tready}))) else $error("AXI4S_PIN_HANDSHAKE");
+  c_axi4s_handshake_trigger: cover property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (1));
+  a_axi4s_payload: assert property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (tvalid) |-> (!$isunknown(tdata & {{8{tstrb[3]}},{8{tstrb[2]}},{8{tstrb[1]}},{8{tstrb[0]}}}))) else $error("AXI4S_PIN_PAYLOAD");
+  c_axi4s_payload_trigger: cover property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (tvalid));
 endinterface

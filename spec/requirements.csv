@@ -1,3 +1,10 @@
-id,kind,expression,status
-AXI4S_001,ASSERT,"tvalid && !tready |=> tvalid && $stable({tdata,tkeep,tlast})",NOT_RUN
-AXI4S_002,COVER,"tvalid && tready",NOT_RUN
+id,kind,expression,status,label,disable_iff
+AXI4S_001,ASSERT,"tvalid && !tready |=> tvalid && $stable({tdata,tkeep,tstrb,tid,tdest,tuser,tlast})",NOT_RUN,a_axi4s_001,rst_n!==1'b1
+AXI4S_002,COVER,tvalid && tready,NOT_RUN,c_axi4s_activity,rst_n!==1'b1
+A_AXI4S_002,ASSERT,(tvalid) |-> ((tstrb & ~tkeep)==0),NOT_RUN,a_axi4s_002,rst_n!==1'b1
+C_AXI4S_FAULT_CONDITION,COVER,(tvalid),NOT_RUN,c_axi4s_fault_condition,rst_n!==1'b1
+A_AXI4S_METADATA,ASSERT,"tvalid |-> !$isunknown({tid,tdest,tlast,tkeep,tstrb})) else $error(""AXI4S_UNKNOWN_METADATA""",NOT_RUN,a_axi4s_metadata,rst_n!==1'b1
+A_AXI4S_HANDSHAKE,ASSERT,"(1) |-> (!$isunknown({tvalid,tready}))",NOT_RUN,a_axi4s_handshake,rst_n!==1'b1 || !strict_pins
+C_AXI4S_HANDSHAKE_TRIGGER,COVER,(1),NOT_RUN,c_axi4s_handshake_trigger,rst_n!==1'b1 || !strict_pins
+A_AXI4S_PAYLOAD,ASSERT,"(tvalid) |-> (!$isunknown(tdata & {{8{tstrb[3]}},{8{tstrb[2]}},{8{tstrb[1]}},{8{tstrb[0]}}}))",NOT_RUN,a_axi4s_payload,rst_n!==1'b1 || !strict_pins
+C_AXI4S_PAYLOAD_TRIGGER,COVER,(tvalid),NOT_RUN,c_axi4s_payload_trigger,rst_n!==1'b1 || !strict_pins

@@ -105,3 +105,7 @@ See [compact ID mapping and independent output scheduling](spec/switch_ids.md) f
 ## Per-output routing
 
 See [output routing and weighted grants](spec/output_routes.md) for source connectivity, port-specific TID translation and independent multicast weights.
+
+## Base pin checks
+
+See the [property inventory](spec/pin_checks.md) for strict_pins configuration, signal assumptions and runtime status.
