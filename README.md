@@ -101,3 +101,7 @@ See [routing and null transfers](spec/switch.md) for independent output arbitrat
 ## Switch configuration
 
 See [compact ID mapping and independent output scheduling](spec/switch_ids.md) for restricted source ranges, inverse lookup and multicast queue behavior.
+
+## Per-output routing
+
+See [output routing and weighted grants](spec/output_routes.md) for source connectivity, port-specific TID translation and independent multicast weights.

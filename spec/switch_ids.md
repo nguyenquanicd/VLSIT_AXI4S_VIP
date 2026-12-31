@@ -44,3 +44,7 @@ With OUTPUT_BYPASS enabled, each output searches for the oldest beat from each i
 The switch compacts each input queue after arbitration, preserving order and freeing every fully delivered entry. A full input waits until the following cycle to advertise space. DEPTH remains a hard limit. A permanently stalled recipient can still fill the queue if enough pending beats target it. The switch does not drop those copies to obtain space.
 
 Static compilation only. Functional qualification is pending.
+
+## Per-output routing
+
+See [output routing and weighted grants](output_routes.md) for source connectivity, port-specific TID translation and independent multicast weights.

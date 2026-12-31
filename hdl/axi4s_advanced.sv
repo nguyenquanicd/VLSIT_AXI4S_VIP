@@ -301,7 +301,11 @@ module axi4s_switch #(
   parameter bit MAP_IDS=0,OUTPUT_BYPASS=0,
   parameter logic [IW-1:0] ID_FIRST[NS]='{default:'0},
   parameter logic [IW-1:0] ID_LAST[NS]='{default:'1},
-  parameter logic [MW-1:0] ID_BASE[NS]='{default:'0}
+  parameter logic [MW-1:0] ID_BASE[NS]='{default:'0},
+  parameter logic [NS-1:0] CONNECT[NM]='{default:'1},
+  parameter bit LOCAL_IDS=0,
+  parameter logic [MW-1:0] PORT_BASE[NM][NS]='{default:'{default:'0}},
+  parameter int unsigned WEIGHT[NM][NS]='{default:'{default:1}}
 )(
   input logic clk,rst_n,
   input logic [NS-1:0] s_valid,s_last,
@@ -324,7 +328,7 @@ module axi4s_switch #(
   typedef struct packed {
     logic [DW-1:0] data;
     logic [DW/8-1:0] keep,strb;
-    logic [MW-1:0] id;
+    logic [IW-1:0] id;
     logic [TW-1:0] dest;
     logic [UW-1:0] user;
     logic last;
@@ -345,7 +349,7 @@ module axi4s_switch #(
   function automatic bit decode_id(input logic [MW-1:0] observed_id,
       output int unsigned source_index,output logic [IW-1:0] original_id);
     source_index='1; original_id='x;
-    if($isunknown(observed_id)) return 0;
+    if(LOCAL_IDS || $isunknown(observed_id)) return 0;
     if(!MAP_IDS) begin
       if((observed_id>>IW)>=NS) return 0;
       source_index=observed_id>>IW;
@@ -362,6 +366,34 @@ module axi4s_switch #(
     end
     return 0;
   endfunction
+  // Preserve the original TID until each multicast copy is granted.
+  function automatic logic [CALC_W-1:0] port_id(input int j,i,input logic [IW-1:0] tid);
+    if(!LOCAL_IDS) return CALC_W'(output_id(i,tid));
+    return CALC_W'(PORT_BASE[j][i])+(CALC_W'(tid)-CALC_W'(ID_FIRST[i]));
+  endfunction
+  function automatic bit decode_port_id(input int j,input logic [MW-1:0] observed_id,
+      output int unsigned source_index,output logic [IW-1:0] original_id);
+    int unsigned idx;
+    logic [IW-1:0] tid;
+    source_index='1; original_id='x;
+    if(j<0 || j>=NM || $isunknown(observed_id)) return 0;
+    if(!LOCAL_IDS) begin
+      if(!decode_id(observed_id,idx,tid)) return 0;
+      if(!CONNECT[j][idx]) return 0;
+      source_index=idx; original_id=tid;
+      return 1;
+    end
+    for(int i=0;i<NS;i++) begin
+      if(CONNECT[j][i] && observed_id>=PORT_BASE[j][i] &&
+         CALC_W'(observed_id)<=port_id(j,i,ID_LAST[i])) begin
+        source_index=i;
+        original_id=ID_FIRST[i]+IW'(observed_id-PORT_BASE[j][i]);
+        return 1;
+      end
+    end
+    return 0;
+  endfunction
+  int unsigned credit[NM];
   beat_t fifo[NS][DEPTH];
   bit [NM-1:0] owed[NS][DEPTH];
   int unsigned head[NS],tail[NS],used[NS],cursor[NM];
@@ -370,7 +402,23 @@ module axi4s_switch #(
       $fatal(1,"Invalid stream switch geometry");
     if(MW<1 || (!MAP_IDS && MW<IW+$clog2(NS)))
       $fatal(1,"Output ID cannot encode all sources");
-    if(MAP_IDS) for(int i=0;i<NS;i++) begin
+    if(LOCAL_IDS && !MAP_IDS) $fatal(1,"LOCAL_IDS requires MAP_IDS");
+    for(int j=0;j<NM;j++) begin
+      if($isunknown(CONNECT[j])) $fatal(1,"Unknown connectivity on output %0d",j);
+      for(int i=0;i<NS;i++) if(CONNECT[j][i]) begin
+        if(!WEIGHT[j][i]) $fatal(1,"Zero weight on route %0d to %0d",i,j);
+        if(LOCAL_IDS) begin
+          if($isunknown({ID_FIRST[i],ID_LAST[i],PORT_BASE[j][i]}) ||
+             ID_FIRST[i]>ID_LAST[i] || (port_id(j,i,ID_LAST[i])>>MW)!=0)
+            $fatal(1,"Invalid TID interval on route %0d to %0d",i,j);
+          for(int k=0;k<i;k++) if(CONNECT[j][k] &&
+             CALC_W'(PORT_BASE[j][i])<=port_id(j,k,ID_LAST[k]) &&
+             CALC_W'(PORT_BASE[j][k])<=port_id(j,i,ID_LAST[i]))
+            $fatal(1,"Overlapping TID intervals on output %0d",j);
+        end
+      end
+    end
+    if(MAP_IDS && !LOCAL_IDS) for(int i=0;i<NS;i++) begin
       if($isunknown({ID_FIRST[i],ID_LAST[i],ID_BASE[i]}) || ID_FIRST[i]>ID_LAST[i] ||
          (translated(i,ID_LAST[i])>>MW)!=0)
         $fatal(1,"Invalid stream ID range on input %0d",i);
@@ -390,11 +438,12 @@ module axi4s_switch #(
     int slot,offset,retained,insert_at;
     bit push,pop;
     int src;
+    int unsigned budget;
     if(rst_n!==1) begin
       malformed<='0; unmapped<='0; ambiguous<='0;
       m_valid<='0; m_last<='0; m_data<='0; m_keep<='0; m_strb<='0;
       m_id<='0; m_dest<='0; m_user<='0;
-      foreach(cursor[j]) cursor[j]<=0;
+      foreach(cursor[j]) begin cursor[j]<=0; credit[j]<=0; end
       foreach(used[i]) begin head[i]<=0; tail[i]<=0; used[i]<=0; end
     end else begin
       // Each output sees its own ordered subsequence of each input.
@@ -416,9 +465,23 @@ module axi4s_switch #(
           end
           if(offset>=used[src]) continue;
           if(!remaining[src][slot][j]) continue;
-          {m_data[j],m_keep[j],m_strb[j],m_id[j],m_dest[j],m_user[j],m_last[j]}
-            <=fifo[src][slot];
-          m_valid[j]<=1; cursor[j]<=(src+1)%NS;
+          m_data[j]<=fifo[src][slot].data;
+          m_keep[j]<=fifo[src][slot].keep;
+          m_strb[j]<=fifo[src][slot].strb;
+          m_id[j]<=MW'(port_id(j,src,fifo[src][slot].id));
+          m_dest[j]<=fifo[src][slot].dest;
+          m_user[j]<=fifo[src][slot].user;
+          m_last[j]<=fifo[src][slot].last;
+          m_valid[j]<=1;
+          // Consume one grant per register load, regardless of downstream stalls.
+          budget=(src==cursor[j] && credit[j]!=0) ? credit[j] : WEIGHT[j][src];
+          if(budget>1) begin
+            cursor[j]<=src;
+            credit[j]<=budget-1;
+          end else begin
+            cursor[j]<=(src+1)%NS;
+            credit[j]<=0;
+          end
           remaining[src][slot][j]=0;
           break;
         end
@@ -443,7 +506,7 @@ module axi4s_switch #(
         push=0;
         if(s_valid[i]===1 && s_ready[i]===1) begin
           for(int j=0;j<NM;j++)
-            targets[j]=(s_dest[i]&MASK[j])==(BASE[j]&MASK[j]);
+            targets[j]=CONNECT[j][i] && ((s_dest[i]&MASK[j])==(BASE[j]&MASK[j]));
           if($isunknown({s_id[i],s_dest[i],s_last[i],s_keep[i],s_strb[i]}) ||
              (s_strb[i]&~s_keep[i])!==0) malformed[i]<=1;
           else if(!targets || (MAP_IDS &&
@@ -451,7 +514,7 @@ module axi4s_switch #(
           else if(!MULTICAST && !$onehot(targets)) ambiguous[i]<=1;
           else begin
             push=1;
-            fifo[i][insert_at]<={s_data[i],s_keep[i],s_strb[i],output_id(i,s_id[i]),
+            fifo[i][insert_at]<={s_data[i],s_keep[i],s_strb[i],s_id[i],
                                 s_dest[i],s_user[i],s_last[i]};
             owed[i][insert_at]<=targets;
             if(!OUTPUT_BYPASS) tail[i]<=(tail[i]+1)%DEPTH;

@@ -69,5 +69,6 @@
   "width_adapter": "axi4s_width_adapter",
   "transaction_converter": "axi4s_profile_pkg::width_converter",
   "async_width_adapter": "axi4s_async_width_adapter",
-  "sink_monitor": "axi4s_profile_pkg::sink_monitor"
+  "sink_monitor": "axi4s_profile_pkg::sink_monitor",
+  "switch_routing": "CONNECT, per-output LOCAL_IDS translation, decode_port_id and weighted per-beat arbitration"
 }

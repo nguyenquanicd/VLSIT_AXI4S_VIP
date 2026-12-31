@@ -32,3 +32,7 @@ See [route scheduling and complete or interrupted packet capture](routes.md).
 ## Switch configuration
 
 See [compact ID mapping and independent output scheduling](switch_ids.md) for restricted source ranges, inverse lookup and multicast queue behavior.
+
+## Per-output routing
+
+See [output routing and weighted grants](output_routes.md) for source connectivity, port-specific TID translation and independent multicast weights.
