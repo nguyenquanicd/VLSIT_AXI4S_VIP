@@ -35,3 +35,7 @@ See [byte ordering, USER layout and partial transfers](width_adapter.md).
 ## Switch configuration
 
 See [compact ID mapping and independent output scheduling](switch_ids.md) for restricted source ranges, inverse lookup and multicast queue behavior.
+
+## Parameterized pin checks
+
+Added 3 optional [pin assertions and trigger covers](wide_checks.md) for axi4s_wide_source_if. Runtime verification is deferred.

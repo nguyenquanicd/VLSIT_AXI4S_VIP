@@ -57,6 +57,27 @@ interface axi4s_wide_source_if #(parameter int DW=64,IW=8,TW=8,UW=8)(input logic
     end
     tvalid=0;
   endtask
+
+  // Opt-in checks use the actual instance widths.
+  bit strict_pins=0;
+  function automatic bit selected_bytes_known(input logic [DW-1:0] value,
+                                               input logic [DW/8-1:0] lanes);
+    for(int k=0;k<DW/8;k++)
+      if(lanes[k] && $isunknown(value[k*8+:8])) return 0;
+    return 1;
+  endfunction
+  a_wide_control: assert property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (1'b1) |-> (!$isunknown({tvalid,tready})));
+  c_wide_control: cover property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (1'b1));
+  a_wide_bytes: assert property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (tvalid) |-> (!$isunknown({tkeep,tstrb,tlast,tid,tdest,tuser}) && !(|(tstrb & ~tkeep)) && selected_bytes_known(tdata,tstrb)));
+  c_wide_bytes: cover property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (tvalid));
+  a_wide_hold: assert property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (tvalid && !tready) |=> (tvalid && $stable({tdata,tkeep,tstrb,tlast,tid,tdest,tuser})));
+  c_wide_hold: cover property (@(posedge clk) disable iff (rst_n!==1'b1 || !strict_pins)
+    (tvalid && !tready));
 endinterface
 
 // Simulation component. Both the pin adapter and the UVM stream converter

@@ -97,3 +97,7 @@ See [compact ID mapping and independent output scheduling](spec/switch_ids.md) f
 ## Per-output routing
 
 See [output routing and weighted grants](spec/output_routes.md) for source connectivity, port-specific TID translation and independent multicast weights.
+
+## Parameterized pin checks
+
+Added 3 optional [pin assertions and trigger covers](spec/wide_checks.md) for axi4s_wide_source_if. Runtime verification is deferred.

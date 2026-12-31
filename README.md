@@ -109,3 +109,7 @@ See [output routing and weighted grants](spec/output_routes.md) for source conne
 ## Base pin checks
 
 See the [property inventory](spec/pin_checks.md) for strict_pins configuration, signal assumptions and runtime status.
+
+## Parameterized pin checks
+
+Added 3 optional [pin assertions and trigger covers](spec/wide_checks.md) for axi4s_wide_source_if. Runtime verification is deferred.
