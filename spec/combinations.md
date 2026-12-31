@@ -44,3 +44,7 @@ Use [segment delivery and consumer credits](segments.md) to stream long interlea
 ## Byte scheduling
 
 See [Schedule typed streams by byte deficit with packet locking and source gaps](byte_scheduling.md). Runtime qualification remains NOT_RUN.
+
+## Sink windows
+
+See [Capture interleaved AXI stream beats under cyclic sink backpressure](sink_windows.md). Runtime qualification remains NOT_RUN.

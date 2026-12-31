@@ -85,3 +85,41 @@ task automatic routed_packet(input logic [31:0] data[$],sidebands[$],
   end
   status=0;
 endtask
+
+
+// Bounded sink observation in handshake order. Keep packet assembly separate.
+task automatic capture_window(input bit ready_pattern[$],
+    input int unsigned cycles,packet_limit,beat_limit,
+    output logic [31:0] data[$],sidebands[$],output logic last_flags[$],
+    output int unsigned accepted_at[$],output int unsigned elapsed,packets,stalled,
+    output int unsigned status);
+  data.delete(); sidebands.delete(); last_flags.delete(); accepted_at.delete();
+  elapsed=0; packets=0; stalled=0; status=1;
+  if(!sink_on || source_on || !cycles || !ready_pattern.size() ||
+     partial_packets.num()) return;
+  status=0;
+  while(elapsed<cycles) begin
+    if(rst_n!==1) begin status=4; break; end
+    sink_ready=ready_pattern[elapsed%ready_pattern.size()];
+    @(mon);
+    if(mon.rst_n!==1) begin status=4; break; end
+    elapsed++;
+    if($isunknown(mon.tvalid) || mon.tready!==sink_ready) status=2;
+    if(mon.tvalid===1 && mon.tready===0) stalled++;
+    if(mon.tvalid===1 && mon.tready===1) begin
+      accepted_at.push_back(elapsed-1);
+      data.push_back(mon.tdata);
+      sidebands.push_back({mon.tid,mon.tdest,mon.tuser,mon.tstrb,mon.tkeep});
+      last_flags.push_back(mon.tlast);
+      if(mon.tlast===1) packets++;
+      if($isunknown({mon.tid,mon.tdest,mon.tlast,mon.tkeep,mon.tstrb}) ||
+         (mon.tstrb & ~mon.tkeep)!==0) status=2;
+      for(int lane=0;lane<4;lane++)
+        if(mon.tstrb[lane]===1 && $isunknown(mon.tdata[lane*8+:8])) status=2;
+    end
+    tick();
+    if((packet_limit && packets>=packet_limit) ||
+       (beat_limit && data.size()>=beat_limit)) break;
+  end
+  sink_ready=0;
+endtask

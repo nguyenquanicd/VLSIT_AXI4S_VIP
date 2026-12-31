@@ -121,3 +121,7 @@ Use [segment delivery and consumer credits](spec/segments.md) to stream long int
 ## Byte scheduling
 
 See [Schedule typed streams by byte deficit with packet locking and source gaps](spec/byte_scheduling.md). Runtime qualification remains NOT_RUN.
+
+## Sink windows
+
+See [Capture interleaved AXI stream beats under cyclic sink backpressure](spec/sink_windows.md). Runtime qualification remains NOT_RUN.

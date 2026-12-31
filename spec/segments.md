@@ -44,3 +44,7 @@ When credit_required is set, call acknowledge with the original unmodified handl
 The sink checks capacity before accepting more data. It can stop all routes when full even with continuous_ready enabled. Delay policies remain independent in noncontinuous mode. credit_stalls counts falling edges held off by the limit. The limit bounds published unacknowledged deliveries. Each open route may additionally retain one partial segment. Budget the number of distinct active routes separately.
 
 Reset releases all credits and discards unfinished route state. Discard incomplete frames from previous epochs. Set flush_on_reset to clear queued deliveries and policies too. Runtime qualification remains NOT_RUN.
+
+## Sink windows
+
+See [Capture interleaved AXI stream beats under cyclic sink backpressure](sink_windows.md). Runtime qualification remains NOT_RUN.
