@@ -125,3 +125,7 @@ See [Arbitrate AXI stream packets independently on selected switch outputs](spec
 ## Per-output FIFO bypass
 
 See [Select AXI stream FIFO bypass separately for each switch output](spec/switch_bypass.md). Runtime qualification remains NOT_RUN.
+
+## Per-path TDEST routing
+
+See [Match and translate stream destinations independently per switch path](spec/switch_destinations.md). Runtime qualification remains NOT_RUN.

@@ -8,7 +8,7 @@ CONNECT[j][i] enables source i on output j before TDEST matching. A source with 
 
 With MAP_IDS and LOCAL_IDS enabled, input i must send IDs within ID_FIRST[i] through ID_LAST[i]. For each connected output j the switch adds the input offset from ID_FIRST[i] to PORT_BASE[j][i]. The complete translated interval must fit MW bits. Intervals may repeat on different outputs. The switch rejects overflow, unknown bounds or overlapping intervals on one output at startup. ID_BASE is ignored in local mode.
 
-Call decode_port_id with the output number and observed ID to recover the source and original ID in any mode. Invalid ports, unknown IDs and holes return false. The older decode_id returns false in local mode because the output is required. When collecting multiple outputs, keep the port index in the stream key. TDEST passes through unchanged.
+Call decode_port_id with the output number and observed ID to recover the source and original ID in any mode. Invalid ports, unknown IDs and holes return false. The older decode_id returns false in local mode because the output is required. When collecting multiple outputs, keep the port index in the stream key. TDEST passes through unchanged by default.
 
 ## Per-output arbitration
 
@@ -51,3 +51,7 @@ See [Arbitrate AXI stream packets independently on selected switch outputs](pack
 ## Per-output FIFO bypass
 
 See [Select AXI stream FIFO bypass separately for each switch output](switch_bypass.md). Runtime qualification remains NOT_RUN.
+
+## Per-path TDEST routing
+
+See [Match and translate stream destinations independently per switch path](switch_destinations.md). Runtime qualification remains NOT_RUN.
