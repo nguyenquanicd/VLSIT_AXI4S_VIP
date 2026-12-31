@@ -48,3 +48,7 @@ Static compilation only. Functional qualification is pending.
 ## Per-output routing
 
 See [output routing and weighted grants](output_routes.md) for source connectivity, port-specific TID translation and independent multicast weights.
+
+## Per-output packet arbitration
+
+See [Arbitrate AXI stream packets independently on selected switch outputs](packet_arbitration.md). Runtime qualification remains NOT_RUN.

@@ -43,3 +43,7 @@ Masks default to wildcard. Source 1 sends to both outputs. Its ID 81h becomes 5 
 ~~~
 
 Simulation and independent RTL qualification are pending.
+
+## Per-output packet arbitration
+
+See [Arbitrate AXI stream packets independently on selected switch outputs](packet_arbitration.md). Runtime qualification remains NOT_RUN.

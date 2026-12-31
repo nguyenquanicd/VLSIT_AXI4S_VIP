@@ -328,7 +328,8 @@ module axi4s_switch #(
   parameter logic [NS-1:0] CONNECT[NM]='{default:'1},
   parameter bit LOCAL_IDS=0,
   parameter logic [MW-1:0] PORT_BASE[NM][NS]='{default:'{default:'0}},
-  parameter int unsigned WEIGHT[NM][NS]='{default:'{default:1}}
+  parameter int unsigned WEIGHT[NM][NS]='{default:'{default:1}},
+  parameter bit [NM-1:0] PACKET_LOCK='0
 )(
   input logic clk,rst_n,
   input logic [NS-1:0] s_valid,s_last,
@@ -417,6 +418,10 @@ module axi4s_switch #(
     return 0;
   endfunction
   int unsigned credit[NM];
+  bit locked[NM];
+  int unsigned locked_source[NM];
+  logic [IW-1:0] locked_id[NM];
+  logic [TW-1:0] locked_dest[NM];
   beat_t fifo[NS][DEPTH];
   bit [NM-1:0] owed[NS][DEPTH];
   int unsigned head[NS],tail[NS],used[NS],cursor[NM];
@@ -466,7 +471,11 @@ module axi4s_switch #(
       malformed<='0; unmapped<='0; ambiguous<='0;
       m_valid<='0; m_last<='0; m_data<='0; m_keep<='0; m_strb<='0;
       m_id<='0; m_dest<='0; m_user<='0;
-      foreach(cursor[j]) begin cursor[j]<=0; credit[j]<=0; end
+      foreach(cursor[j]) begin
+        cursor[j]<=0; credit[j]<=0;
+        locked[j]<=0; locked_source[j]<=0;
+        locked_id[j]<='0; locked_dest[j]<='0;
+      end
       foreach(used[i]) begin head[i]<=0; tail[i]<=0; used[i]<=0; end
     end else begin
       // Each output sees its own ordered subsequence of each input.
@@ -478,16 +487,20 @@ module axi4s_switch #(
       // Arbitrate only when a new beat may enter the output register.
       foreach(cursor[j]) if(!m_valid[j] || m_ready[j]===1) begin
         m_valid[j]<=0;
-        for(int n=0;n<NS;n++) begin
-          src=(cursor[j]+n)%NS;
+        for(int n=0;n<(locked[j]?1:NS);n++) begin
+          bit eligible;
+          src=locked[j]?locked_source[j]:(cursor[j]+n)%NS;
+          eligible=0;
           offset=0;
           while(offset<used[src]) begin
             slot=(head[src]+offset)%DEPTH;
-            if(remaining[src][slot][j] || !OUTPUT_BYPASS) break;
+            eligible=remaining[src][slot][j] &&
+                     (!locked[j] || (fifo[src][slot].id==locked_id[j] &&
+                                     fifo[src][slot].dest==locked_dest[j]));
+            if(eligible || !OUTPUT_BYPASS) break;
             offset++;
           end
-          if(offset>=used[src]) continue;
-          if(!remaining[src][slot][j]) continue;
+          if(!eligible) continue;
           m_data[j]<=fifo[src][slot].data;
           m_keep[j]<=fifo[src][slot].keep;
           m_strb[j]<=fifo[src][slot].strb;
@@ -496,14 +509,21 @@ module axi4s_switch #(
           m_user[j]<=fifo[src][slot].user;
           m_last[j]<=fifo[src][slot].last;
           m_valid[j]<=1;
-          // Consume one grant per register load, regardless of downstream stalls.
-          budget=(src==cursor[j] && credit[j]!=0) ? credit[j] : WEIGHT[j][src];
-          if(budget>1) begin
-            cursor[j]<=src;
-            credit[j]<=budget-1;
+          // The holding register owns the transferred copy until handshake.
+          if(PACKET_LOCK[j] && !fifo[src][slot].last) begin
+            locked[j]<=1; locked_source[j]<=src;
+            locked_id[j]<=fifo[src][slot].id;
+            locked_dest[j]<=fifo[src][slot].dest;
           end else begin
-            cursor[j]<=(src+1)%NS;
-            credit[j]<=0;
+            locked[j]<=0;
+            budget=(src==cursor[j] && credit[j]!=0) ? credit[j] : WEIGHT[j][src];
+            if(budget>1) begin
+              cursor[j]<=src;
+              credit[j]<=budget-1;
+            end else begin
+              cursor[j]<=(src+1)%NS;
+              credit[j]<=0;
+            end
           end
           remaining[src][slot][j]=0;
           break;

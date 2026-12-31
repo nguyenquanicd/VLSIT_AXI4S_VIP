@@ -55,3 +55,7 @@ See [output routing and weighted grants](output_routes.md) for source connectivi
 ## Beat boundaries
 
 See [Preserve source beat boundaries in AXI stream width conversion](beat_boundaries.md). Runtime qualification remains NOT_RUN.
+
+## Per-output packet arbitration
+
+See [Arbitrate AXI stream packets independently on selected switch outputs](packet_arbitration.md). Runtime qualification remains NOT_RUN.

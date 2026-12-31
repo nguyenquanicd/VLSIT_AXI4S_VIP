@@ -117,3 +117,7 @@ See [Capture interleaved AXI stream beats under cyclic sink backpressure](spec/s
 ## Beat boundaries
 
 See [Preserve source beat boundaries in AXI stream width conversion](spec/beat_boundaries.md). Runtime qualification remains NOT_RUN.
+
+## Per-output packet arbitration
+
+See [Arbitrate AXI stream packets independently on selected switch outputs](spec/packet_arbitration.md). Runtime qualification remains NOT_RUN.
