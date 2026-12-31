@@ -51,3 +51,7 @@ See [compact ID mapping and independent output scheduling](switch_ids.md) for re
 ## Per-output routing
 
 See [output routing and weighted grants](output_routes.md) for source connectivity, port-specific TID translation and independent multicast weights.
+
+## Beat boundaries
+
+See [Preserve source beat boundaries in AXI stream width conversion](beat_boundaries.md). Runtime qualification remains NOT_RUN.

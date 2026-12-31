@@ -84,12 +84,12 @@ endinterface
 // use the same rules for byte positions and metadata boundaries.
 package axi4s_packing_pkg;
   timeunit 1ns; timeprecision 1ps;
-  class repacker #(int S=4,M=8,IW=8,TW=8,U=1,bit PER_BYTE=0,COMPACT=1,DROP_NULL=0,FOLD_LAST=0);
+  class repacker #(int S=4,M=8,IW=8,TW=8,U=1,bit PER_BYTE=0,COMPACT=1,DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0);
     localparam int SU=PER_BYTE?S*U:U;
     localparam int MU=PER_BYTE?M*U:U;
     typedef struct packed {
       logic [7:0] data;
-      logic keep,strb,last,empty;
+      logic keep,strb,last,empty,end_of_beat;
       logic [IW-1:0] id;
       logic [TW-1:0] dest;
       logic [U-1:0] user;
@@ -122,8 +122,8 @@ package axi4s_packing_pkg;
       if(start==pending.size()) begin
         // A separate terminal beat is essential if the prior group is
         // gone, empty, already closed or has incompatible metadata.
-        if(DROP_NULL && !last) return 1;
-        if(FOLD_LAST && last && start>0) begin
+        if(DROP_NULL && !PRESERVE_BEATS && !last) return 1;
+        if(FOLD_LAST && !PRESERVE_BEATS && last && start>0) begin
           if(!pending[$].empty && !pending[$].last && pending[$].id==id &&
              pending[$].dest==dest && (PER_BYTE || pending[$].user===user[U-1:0])) begin
             pending[$].last=1;
@@ -134,6 +134,7 @@ package axi4s_packing_pkg;
         pending.push_back(lane);
       end
       pending[$].last=last;
+      pending[$].end_of_beat=PRESERVE_BEATS;
       return 1;
     endfunction
 
@@ -152,9 +153,9 @@ package axi4s_packing_pkg;
         beat.keep[n]=lane.keep; beat.strb[n]=lane.strb;
         beat.user[(PER_BYTE?n*U:0)+:U]=lane.user;
         beat.last=lane.last; n++;
-        if(lane.last || lane.empty) break;
+        if(lane.last || lane.empty || lane.end_of_beat) break;
       end
-      if(!flush && n<M && n==pending.size() && !beat.last && !first.empty) return 0;
+      if(!flush && n<M && n==pending.size() && !beat.last && !first.empty && !lane.end_of_beat) return 0;
       repeat(n) void'(pending.pop_front());
       return 1;
     endfunction
@@ -165,7 +166,7 @@ module axi4s_width_adapter #(
     parameter int SDW=32,MDW=64,IW=8,TW=8,U=1,
     parameter bit PER_BYTE=0,COMPACT=1,
     parameter int CAPACITY=(SDW+MDW)/8,FLUSH_CYCLES=2,
-    parameter bit DROP_NULL=0,FOLD_LAST=0
+    parameter bit DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0
   )(
     input logic clk,rst_n,
     input logic s_valid,s_last,output logic s_ready,
@@ -180,7 +181,7 @@ module axi4s_width_adapter #(
   );
   timeunit 1ns; timeprecision 1ps;
   localparam int S=SDW/8,M=MDW/8;
-  typedef axi4s_packing_pkg::repacker #(S,M,IW,TW,U,PER_BYTE,COMPACT,DROP_NULL,FOLD_LAST) packing_t;
+  typedef axi4s_packing_pkg::repacker #(S,M,IW,TW,U,PER_BYTE,COMPACT,DROP_NULL,FOLD_LAST,PRESERVE_BEATS) packing_t;
   packing_t packer_state=new();
   int unsigned age;
   initial if(SDW<8 || MDW<8 || SDW%8 || MDW%8 || IW<1 || TW<1 ||
@@ -221,7 +222,7 @@ module axi4s_async_width_adapter #(
     parameter bit PER_BYTE=0,COMPACT=1,
     parameter int CAPACITY=(SDW+MDW)/8,FLUSH_CYCLES=2,
     parameter int DEPTH=8,SYNC_STAGES=2,
-    parameter bit DROP_NULL=0,FOLD_LAST=0
+    parameter bit DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0
   )(
     input logic s_clk,s_rst_n,m_clk,m_rst_n,
     input logic s_valid,s_last,output wire s_ready,
@@ -267,7 +268,8 @@ module axi4s_async_width_adapter #(
 
   axi4s_width_adapter #(.SDW(SDW),.MDW(MDW),.IW(IW),.TW(TW),.U(U),
     .PER_BYTE(PER_BYTE),.COMPACT(COMPACT),.CAPACITY(CAPACITY),
-    .FLUSH_CYCLES(FLUSH_CYCLES),.DROP_NULL(DROP_NULL),.FOLD_LAST(FOLD_LAST)) repack(
+    .FLUSH_CYCLES(FLUSH_CYCLES),.DROP_NULL(DROP_NULL),.FOLD_LAST(FOLD_LAST),
+    .PRESERVE_BEATS(PRESERVE_BEATS)) repack(
     .clk(s_clk),.rst_n(s_link_rst_n),.s_valid,.s_last,.s_ready(accept_input),
     .s_data,.s_keep,.s_strb,.s_id,.s_dest,.s_user,
     .m_valid(packed_valid),.m_ready(packed_ready),.m_last(incoming.last),

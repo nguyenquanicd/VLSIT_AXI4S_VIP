@@ -92,3 +92,7 @@ See [routing and null transfers](switch.md) for independent output arbitration, 
 ## Switch configuration
 
 See [compact ID mapping and independent output scheduling](switch_ids.md) for restricted source ranges, inverse lookup and multicast queue behavior.
+
+## Beat boundaries
+
+See [Preserve source beat boundaries in AXI stream width conversion](beat_boundaries.md). Runtime qualification remains NOT_RUN.

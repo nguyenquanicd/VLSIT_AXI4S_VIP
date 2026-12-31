@@ -471,10 +471,10 @@ package axi4s_profile_pkg;
     endfunction
   endclass
 
-  class width_converter #(int SDW=32,MDW=64,IW=8,TW=8,U=1,bit PER_BYTE=0,COMPACT=1,DROP_NULL=0,FOLD_LAST=0);
+  class width_converter #(int SDW=32,MDW=64,IW=8,TW=8,U=1,bit PER_BYTE=0,COMPACT=1,DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0);
     typedef transfer_item #(SDW,IW,TW,(PER_BYTE?SDW/8:1)*U) src_t;
     typedef transfer_item #(MDW,IW,TW,(PER_BYTE?MDW/8:1)*U) dst_t;
-    typedef axi4s_packing_pkg::repacker #(SDW/8,MDW/8,IW,TW,U,PER_BYTE,COMPACT,DROP_NULL,FOLD_LAST) packing_t;
+    typedef axi4s_packing_pkg::repacker #(SDW/8,MDW/8,IW,TW,U,PER_BYTE,COMPACT,DROP_NULL,FOLD_LAST,PRESERVE_BEATS) packing_t;
     static function bit convert(input src_t source,output dst_t converted);
       packing_t state;
       packing_t::beat_t b;
