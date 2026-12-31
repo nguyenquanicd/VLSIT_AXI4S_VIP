@@ -113,3 +113,7 @@ See the [property inventory](spec/pin_checks.md) for strict_pins configuration, 
 ## Parameterized pin checks
 
 Added 3 optional [pin assertions and trigger covers](spec/wide_checks.md) for axi4s_wide_source_if. Runtime verification is deferred.
+
+## Segmented reception
+
+Use [segment delivery and consumer credits](spec/segments.md) to stream long interleaved frames through the pin or UVM responder. Both controls default to zero.

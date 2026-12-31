@@ -36,3 +36,7 @@ See [compact ID mapping and independent output scheduling](switch_ids.md) for re
 ## Per-output routing
 
 See [output routing and weighted grants](output_routes.md) for source connectivity, port-specific TID translation and independent multicast weights.
+
+## Segmented reception
+
+Use [segment delivery and consumer credits](segments.md) to stream long interleaved frames through the pin or UVM responder. Both controls default to zero.

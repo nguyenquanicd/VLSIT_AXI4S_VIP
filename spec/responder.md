@@ -77,3 +77,7 @@ See [interface types and example](typed_uvm.md).
 ## Stream width conversion
 
 See [byte ordering, USER layout and partial transfers](width_adapter.md).
+
+## Segmented reception
+
+Use [segment delivery and consumer credits](segments.md) to stream long interleaved frames through the pin or UVM responder. Both controls default to zero.

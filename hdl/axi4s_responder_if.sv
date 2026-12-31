@@ -5,6 +5,10 @@ package axi4s_responder_pkg;
     longint unsigned ticket;
     int unsigned epoch;
     bit needs_reply;
+    // ticket identifies a delivery. frame_id spans all deliveries up to TLAST.
+    longint unsigned frame_id,beat_offset,byte_offset;
+    bit credit_required;
+    logic last_sample;
     bit [63:0] address;
     logic [31:0] id_words[$],dest_words[$];
     logic byte_strobe[$];
@@ -74,16 +78,46 @@ interface axi4s_responder_if #(parameter int DW=32,IW=8,TW=8,UW=8) (
 
   bit continuous_ready=0,route_delays=0;
   bit per_byte_user=0;
+  // Zero selects whole packets and unlimited deliveries respectively.
+  int unsigned segment_beats=0,credit_limit=0;
+  longint unsigned next_frame=1,credit_stalls=0;
+  packet unacknowledged[longint unsigned];
+
+  function automatic int unsigned outstanding_deliveries();
+    return unacknowledged.num();
+  endfunction
+
+  function automatic bit acknowledge(input packet p);
+    if(p==null || rst_n!==1) return 0;
+    if(p.epoch!=reset_epoch || !unacknowledged.exists(p.ticket)) return 0;
+    if(unacknowledged[p.ticket]!=p) return 0;
+    unacknowledged.delete(p.ticket);
+    return 1;
+  endfunction
+
+  // Only one producer publishes, at most one segment per accepted beat.
+  // While full, allow a return at each falling edge before the next sample.
+  task automatic wait_credit();
+    while(credit_limit && unacknowledged.num()>=credit_limit) begin
+      @(negedge clk);
+      if(unacknowledged.num()<credit_limit) begin
+        if(continuous_ready) tready=1;
+        break;
+      end
+      tready=0; credit_stalls++;
+    end
+  endtask
   packet streams[bit [IW+TW-1:0]];
   bit [IW+TW-1:0] key;
   initial if(IW<1 || TW<1 || UW<1 || DW<8 || DW%8) $fatal(1,"Invalid AXIS width");
 
   task automatic idle();
-    tready=0; streams.delete();
+    tready=0; streams.delete(); unacknowledged.delete();
   endtask
 
   task automatic respond();
-    packet q,r;
+    packet q,r,tail;
+    wait_credit();
     if(!continuous_ready) begin
       if(route_delays) begin
         do @(negedge clk); while(tvalid!==1);
@@ -96,13 +130,15 @@ interface axi4s_responder_if #(parameter int DW=32,IW=8,TW=8,UW=8) (
     end
     do @(posedge clk); while(tvalid!==1);
     if($isunknown({tid,tdest})) begin
-      q=new(); q.code=2; q.count=1; notify_request(q);
+      q=new(); q.code=2; q.count=1;
+      q.frame_id=next_frame++; q.last_sample=tlast;
+      notify_request(q);
       if(!continuous_ready) begin @(negedge clk); tready=0; end
       return;
     end
     key={tid,tdest};
     if(!streams.exists(key)) begin
-      q=new(); q.id=tid; q.address=tdest;
+      q=new(); q.id=tid; q.address=tdest; q.frame_id=next_frame++;
       if(per_byte_user && UW%(DW/8)) $fatal(1,"TUSER must divide into equal lane fields");
       q.user_bits_per_byte=per_byte_user?UW/(DW/8):UW;
       for(int j=0;j<IW;j+=32) q.id_words.push_back(tid>>j);
@@ -128,7 +164,20 @@ interface axi4s_responder_if #(parameter int DW=32,IW=8,TW=8,UW=8) (
       end
     end
     if($isunknown({tlast,tkeep,tstrb}) || (tstrb & ~tkeep)!==0) q.code=2;
-    if(tlast!==0) begin notify_request(q); streams.delete(key); end
+    q.last_sample=tlast;
+    if(tlast!==0) begin
+      notify_request(q); streams.delete(key);
+    end else if(segment_beats && q.count>=segment_beats) begin
+      // Carry only routing, offsets and accumulated error status forward.
+      tail=new(); tail.frame_id=q.frame_id; tail.code=q.code;
+      tail.beat_offset=q.beat_offset+q.count;
+      tail.byte_offset=q.byte_offset+q.data.size();
+      tail.id=q.id; tail.address=q.address;
+      tail.id_words=q.id_words; tail.dest_words=q.dest_words;
+      tail.user_bits_per_byte=q.user_bits_per_byte;
+      streams[key]=tail;
+      notify_request(q);
+    end
     if(!continuous_ready) begin @(negedge clk); tready=0; end
   endtask
 
@@ -155,7 +204,9 @@ interface axi4s_responder_if #(parameter int DW=32,IW=8,TW=8,UW=8) (
     last_ticket++;
     q.ticket=last_ticket; q.epoch=reset_epoch;
     q.needs_reply=reactive;
+    q.credit_required=credit_limit!=0;
     snapshot=new q;
+    if(snapshot.credit_required) unacknowledged[snapshot.ticket]=snapshot;
 
     requests.put(snapshot);
   endtask

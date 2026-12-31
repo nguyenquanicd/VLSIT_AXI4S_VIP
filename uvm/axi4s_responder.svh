@@ -23,6 +23,13 @@ class axi4s_typed_responder #(int DW=32,IW=8,TW=8,UW=8) extends uvm_component;
   function void post_key(input bit [IW+TW-1:0] k,input axi4s_responder_pkg::packet response);
     vif.post_key(k,response);
   endfunction
+  // One designated consumer returns the original analysis handle.
+  function bit acknowledge(axi4s_responder_pkg::packet p);
+    return vif.acknowledge(p);
+  endfunction
+  function int unsigned outstanding_deliveries();
+    return vif.outstanding_deliveries();
+  endfunction
   task run_phase(uvm_phase phase);
     axi4s_responder_pkg::packet p;
     fork

@@ -53,3 +53,7 @@ See [routing and null transfers](switch.md) for independent output arbitration, 
 ## Switch configuration
 
 See [compact ID mapping and independent output scheduling](switch_ids.md) for restricted source ranges, inverse lookup and multicast queue behavior.
+
+## Segmented reception
+
+Use [segment delivery and consumer credits](segments.md) to stream long interleaved frames through the pin or UVM responder. Both controls default to zero.

@@ -39,3 +39,7 @@ See [compact ID mapping and independent output scheduling](switch_ids.md) for re
 ## Parameterized pin checks
 
 Added 3 optional [pin assertions and trigger covers](wide_checks.md) for axi4s_wide_source_if. Runtime verification is deferred.
+
+## Segmented reception
+
+Use [segment delivery and consumer credits](segments.md) to stream long interleaved frames through the pin or UVM responder. Both controls default to zero.
