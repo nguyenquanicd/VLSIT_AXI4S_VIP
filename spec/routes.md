@@ -2,7 +2,7 @@
 
 ## Source scheduling
 
-Use interleave_seq from axi4s_profile_pkg with the same DW, IW, TW and UW as the source agent. Supply one transfer_item per distinct {TID,TDEST}. Its stream queue can contain several complete packets on that route. The last beat of each queue must assert TLAST. A null-only terminating beat is valid. The planner rejects duplicate routes, empty lists, unknown qualifiers or routes, illegal strobes and incomplete queues before driving.
+Use interleave_seq from axi4s_profile_pkg with the same DW, IW, TW and UW as the source agent. Supply one transfer_item per distinct {TID,TDEST}. Its stream queue can contain several complete packets on that route. The last beat of each queue must assert TLAST. A null-only terminating beat is valid. The planner rejects empty lists, unknown qualifiers or routes, illegal strobes and incomplete queues before driving. Repeated routes require `queue_same_route`.
 
 The default is one beat per route per round. An optional quantum entry sets the maximum beats per turn for that route. Zero reserves the turn through TLAST. A packet boundary always ends the turn. Finished routes leave rotation. plan() builds command without sending. Starting the sequence rebuilds the plan and submits one item. owner maps each scheduled beat to its input index. accepted returns handshake counts per input even on interruption. Budget the driver watchdog for the entire schedule.
 
@@ -65,3 +65,7 @@ See [Schedule typed streams by byte deficit with packet locking and source gaps]
 ## Sink windows
 
 See [Capture interleaved AXI stream beats under cyclic sink backpressure](sink_windows.md). Runtime qualification remains NOT_RUN.
+
+## Queued descriptors per stream route
+
+See [Queue multiple AXI stream descriptors on the same route](same_route_queue.md). Runtime qualification remains NOT_RUN.

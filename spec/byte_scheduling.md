@@ -29,3 +29,7 @@ In this example the first round selects the one-byte packet from B. In round two
 
 
 Runtime qualification remains NOT_RUN.
+
+## Queued descriptors per stream route
+
+See [Queue multiple AXI stream descriptors on the same route](same_route_queue.md). Runtime qualification remains NOT_RUN.

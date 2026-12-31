@@ -113,7 +113,7 @@ package axi4s_profile_pkg;
     item_t inputs[$],command;
     int unsigned quantum[$],accepted[$];
     int unsigned owner[$];
-    bit byte_weighted,packet_atomic;
+    bit byte_weighted,packet_atomic,queue_same_route;
     longint unsigned accepted_bytes[$];
     int unsigned accepted_packets[$];
 
@@ -123,8 +123,17 @@ package axi4s_profile_pkg;
       owner.push_back(i);
     endfunction
 
+    function bit eligible(input int i,const ref int cursor[],predecessors[]);
+      int predecessor;
+      if(cursor[i]>=inputs[i].stream.size()) return 0;
+      if(!predecessors.size()) return 1;
+      predecessor=predecessors[i];
+      if(predecessor<0) return 1;
+      return cursor[predecessor]==inputs[predecessor].stream.size();
+    endfunction
+
     // Keep credit across turns. Skip whole rounds in which no unit can fit.
-    function void schedule_bytes();
+    function void schedule_bytes(input int predecessors[]={});
       longint unsigned credit[],cost[],skip;
       int cursor[],limit[];
       int remaining;
@@ -135,7 +144,7 @@ package axi4s_profile_pkg;
         skip='1;
         foreach(inputs[i]) begin
           int unsigned grant;
-          if(cursor[i]==inputs[i].stream.size()) continue;
+          if(!eligible(i,cursor,predecessors)) continue;
           grant=quantum.size()?quantum[i]:DW/8;
           credit[i]+=grant;
           while(cursor[i]<inputs[i].stream.size()) begin
@@ -164,7 +173,7 @@ package axi4s_profile_pkg;
           if(cursor[i]==inputs[i].stream.size()) remaining--;
         end
         if(remaining && skip) foreach(inputs[i])
-          if(cursor[i]<inputs[i].stream.size())
+          if(eligible(i,cursor,predecessors))
             credit[i]+=skip*(quantum.size()?quantum[i]:DW/8);
       end
     endfunction
@@ -173,25 +182,31 @@ package axi4s_profile_pkg;
       super.new(name);
     endfunction
     function bit plan();
-      bit seen[route_t];
-      int cursor[];
+      int last_in_route[route_t];
+      int cursor[],predecessors[];
       int remaining;
       longint unsigned beats;
       beats=0; accepted_bytes.delete(); accepted_packets.delete();
       status=1; command=null;
       owner.delete(); accepted.delete();
       if(!inputs.size() || (quantum.size() && quantum.size()!=inputs.size())) return 0;
+      foreach(quantum[i]) if($isunknown(quantum[i])) return 0;
+      predecessors=new[inputs.size()];
       foreach(inputs[i]) begin
         route_t key;
         item_t src=inputs[i];
         if(src==null || !src.stream.size() || src.stream[$].last!==1) return 0;
         if(src.gaps.size() && src.gaps.size()!=src.stream.size()) return 0;
         if(byte_weighted && quantum.size() && !quantum[i]) return 0;
+        for(int j=0;j<src.gaps.size();j++) if($isunknown(src.gaps[j])) return 0;
         beats+=src.stream.size();
         if(beats>32'h7fffffff) return 0;
         key={src.stream[0].id,src.stream[0].dest};
-        if(seen.exists(key)) return 0;
-        seen[key]=1;
+        if(last_in_route.exists(key)) begin
+          if(!queue_same_route) return 0;
+          predecessors[i]=last_in_route[key];
+        end else predecessors[i]=-1;
+        last_in_route[key]=i;
         foreach(src.stream[j]) begin
           beat_t b=src.stream[j];
           if({b.id,b.dest}!==key || $isunknown({b.keep,b.strb,b.last}) ||
@@ -203,11 +218,11 @@ package axi4s_profile_pkg;
       repeat(inputs.size()) begin
         accepted.push_back(0); accepted_bytes.push_back(0); accepted_packets.push_back(0);
       end
-      if(byte_weighted) begin schedule_bytes(); status=0; return 1; end
+      if(byte_weighted) begin schedule_bytes(predecessors); status=0; return 1; end
       while(remaining) begin
         foreach(inputs[i]) begin
           int unsigned grant;
-          if(cursor[i]>=inputs[i].stream.size()) continue;
+          if(!eligible(i,cursor,predecessors)) continue;
           grant=packet_atomic?0:(quantum.size()?quantum[i]:1);
           do begin
             beat_t b=inputs[i].stream[cursor[i]];

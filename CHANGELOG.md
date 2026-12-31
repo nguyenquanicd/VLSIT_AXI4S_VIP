@@ -129,3 +129,7 @@ See [Select AXI stream FIFO bypass separately for each switch output](spec/switc
 ## Per-path TDEST routing
 
 See [Match and translate stream destinations independently per switch path](spec/switch_destinations.md). Runtime qualification remains NOT_RUN.
+
+## Queued descriptors per stream route
+
+See [Queue multiple AXI stream descriptors on the same route](spec/same_route_queue.md). Runtime qualification remains NOT_RUN.
