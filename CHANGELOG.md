@@ -153,3 +153,7 @@ See [per-port TUSER widths in the AXI4-Stream switch](spec/switch_user_widths.md
 ## AXI4-Stream metadata-only width conversion
 
 See [AXI4-Stream metadata-only width conversion](spec/metadata_only.md). Runtime qualification remains NOT_RUN.
+
+## AXI4-Stream Continuous_Packets switch profile
+
+See [Continuous_Packets switch profile](spec/continuous_packets.md). Runtime qualification remains NOT_RUN.

@@ -386,7 +386,8 @@ module axi4s_switch #(
   parameter logic [IW-1:0] PORT_TID_MASK[NM][NS]='{default:'{default:'0}},
   parameter bit PER_BYTE_USER=0,
   parameter int unsigned INPUT_USER_BITS[NS]='{default:(DW>=8?UW/(DW/8):0)},
-  parameter int unsigned OUTPUT_USER_BITS[NM]='{default:(DW>=8?UW/(DW/8):0)}
+  parameter int unsigned OUTPUT_USER_BITS[NM]='{default:(DW>=8?UW/(DW/8):0)},
+  parameter bit CONTINUOUS_PACKETS=0
 )(
   input logic clk,rst_n,
   input logic [NS-1:0] s_valid,s_last,
@@ -517,6 +518,16 @@ module axi4s_switch #(
     source_index=source; original_id=tid; original_dest=dest;
     return 1;
   endfunction
+  function automatic bit continuous_keep_valid(input logic [LANES-1:0] keep,input bit last);
+    logic [LANES-1:0] incremented;
+    if(!last) return &keep;
+    incremented=keep+LANES'(1);
+    return (keep & incremented)=='0;
+  endfunction
+
+  bit source_packet_open[NS];
+  logic [IW-1:0] source_packet_id[NS];
+  logic [TW-1:0] source_packet_dest[NS];
   int unsigned credit[NM];
   bit locked[NM];
   int unsigned locked_source[NM];
@@ -591,7 +602,10 @@ module axi4s_switch #(
         locked[j]<=0; locked_source[j]<=0;
         locked_id[j]<='0; locked_dest[j]<='0;
       end
-      foreach(used[i]) begin head[i]<=0; tail[i]<=0; used[i]<=0; end
+      foreach(used[i]) begin
+        head[i]<=0; tail[i]<=0; used[i]<=0;
+        source_packet_open[i]<=0; source_packet_id[i]<='0; source_packet_dest[i]<='0;
+      end
     end else begin
       // Each output sees its own ordered subsequence of each input.
       // Clear a recipient bit only when that output accepts a copy.
@@ -625,7 +639,7 @@ module axi4s_switch #(
           m_last[j]<=fifo[src][slot].last;
           m_valid[j]<=1;
           // The holding register owns the transferred copy until handshake.
-          if(PACKET_LOCK[j] && !fifo[src][slot].last) begin
+          if((CONTINUOUS_PACKETS || PACKET_LOCK[j]) && !fifo[src][slot].last) begin
             locked[j]<=1; locked_source[j]<=src;
             locked_id[j]<=fifo[src][slot].id;
             locked_dest[j]<=fifo[src][slot].dest;
@@ -663,19 +677,34 @@ module axi4s_switch #(
         end
         push=0;
         if(s_valid[i]===1 && s_ready[i]===1) begin
-          for(int j=0;j<NM;j++)
-            targets[j]=stream_route_matches(j,i,s_id[i],s_dest[i]);
-          if($isunknown({s_id[i],s_dest[i],s_last[i],s_keep[i],s_strb[i]}) ||
-             (s_strb[i]&~s_keep[i])!==0) malformed[i]<=1;
-          else if(!targets || (MAP_IDS &&
-                  (s_id[i]<ID_FIRST[i] || s_id[i]>ID_LAST[i]))) unmapped[i]<=1;
-          else if(!MULTICAST && !$onehot(targets)) ambiguous[i]<=1;
+          logic [LANES-1:0] strb;
+          bit bad_packet;
+          // TSTRB is omitted on a Continuous_Packets link.
+          strb=CONTINUOUS_PACKETS?s_keep[i]:s_strb[i];
+          bad_packet=CONTINUOUS_PACKETS &&
+            (!continuous_keep_valid(s_keep[i],s_last[i]) ||
+             (source_packet_open[i] &&
+              {s_id[i],s_dest[i]}!={source_packet_id[i],source_packet_dest[i]}));
+          if($isunknown({s_id[i],s_dest[i],s_last[i],s_keep[i],strb}) ||
+             (strb&~s_keep[i])!==0 || bad_packet) malformed[i]<=1;
           else begin
-            push=1;
-            fifo[i][insert_at]<={s_data[i],s_keep[i],s_strb[i],s_id[i],
-                                s_dest[i],s_user[i],s_last[i]};
-            owed[i][insert_at]<=targets;
-            if(!COMPACT_FIFO) tail[i]<=(tail[i]+1)%DEPTH;
+            if(CONTINUOUS_PACKETS) begin
+              source_packet_open[i]<=!s_last[i];
+              source_packet_id[i]<=s_id[i];
+              source_packet_dest[i]<=s_dest[i];
+            end
+            for(int j=0;j<NM;j++)
+              targets[j]=stream_route_matches(j,i,s_id[i],s_dest[i]);
+            if(!targets || (MAP_IDS &&
+                 (s_id[i]<ID_FIRST[i] || s_id[i]>ID_LAST[i]))) unmapped[i]<=1;
+            else if(!MULTICAST && !$onehot(targets)) ambiguous[i]<=1;
+            else begin
+              push=1;
+              fifo[i][insert_at]<={s_data[i],s_keep[i],strb,s_id[i],
+                                  s_dest[i],s_user[i],s_last[i]};
+              owed[i][insert_at]<=targets;
+              if(!COMPACT_FIFO) tail[i]<=(tail[i]+1)%DEPTH;
+            end
           end
         end
         if(COMPACT_FIFO) used[i]<=retained+push;
