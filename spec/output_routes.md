@@ -55,3 +55,7 @@ See [Select AXI stream FIFO bypass separately for each switch output](switch_byp
 ## Per-path TDEST routing
 
 See [Match and translate stream destinations independently per switch path](switch_destinations.md). Runtime qualification remains NOT_RUN.
+
+## Switch routing by TID and TDEST
+
+See [AXI4-Stream switch routing by TID and TDEST](switch_stream_routes.md). Runtime qualification remains NOT_RUN.

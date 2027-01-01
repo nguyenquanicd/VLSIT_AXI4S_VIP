@@ -334,7 +334,9 @@ module axi4s_switch #(
   parameter bit [NS-1:0] DEST_OVERRIDE[NM]='{default:'0},
   parameter logic [TW-1:0] PORT_DEST_BASE[NM][NS]='{default:'{default:'0}},
   parameter logic [TW-1:0] PORT_DEST_MASK[NM][NS]='{default:'{default:'0}},
-  parameter logic [TW-1:0] PORT_DEST_XOR[NM][NS]='{default:'{default:'0}}
+  parameter logic [TW-1:0] PORT_DEST_XOR[NM][NS]='{default:'{default:'0}},
+  parameter logic [IW-1:0] PORT_TID_BASE[NM][NS]='{default:'{default:'0}},
+  parameter logic [IW-1:0] PORT_TID_MASK[NM][NS]='{default:'{default:'0}}
 )(
   input logic clk,rst_n,
   input logic [NS-1:0] s_valid,s_last,
@@ -428,6 +430,12 @@ module axi4s_switch #(
     base=DEST_OVERRIDE[j][i]?PORT_DEST_BASE[j][i]:BASE[j];
     return CONNECT[j][i] && ((dest & mask)==(base & mask));
   endfunction
+  function automatic bit stream_route_matches(input int j,i,input logic [IW-1:0] tid,
+                                               input logic [TW-1:0] dest);
+    return route_matches(j,i,dest) &&
+           ((tid & PORT_TID_MASK[j][i])==(PORT_TID_BASE[j][i] & PORT_TID_MASK[j][i]));
+  endfunction
+
   function automatic bit decode_port_route(input int j,
       input logic [MW-1:0] observed_id,input logic [TW-1:0] observed_dest,
       output int unsigned source_index,output logic [IW-1:0] original_id,
@@ -438,7 +446,7 @@ module axi4s_switch #(
     source_index='1; original_id='x; original_dest='x;
     if($isunknown({j,observed_dest}) || !decode_port_id(j,observed_id,source,tid)) return 0;
     dest=observed_dest ^ PORT_DEST_XOR[j][source];
-    if(!route_matches(j,source,dest)) return 0;
+    if(!stream_route_matches(j,source,tid,dest)) return 0;
     source_index=source; original_id=tid; original_dest=dest;
     return 1;
   endfunction
@@ -484,9 +492,9 @@ module axi4s_switch #(
     for(int j=0;j<NM;j++) begin
       if($isunknown({BASE[j],MASK[j]})) $fatal(1,"Unknown stream switch mapping");
       for(int i=0;i<NS;i++) if(CONNECT[j][i]) begin
-        if($isunknown(PORT_DEST_XOR[j][i]) ||
+        if($isunknown({PORT_DEST_XOR[j][i],PORT_TID_BASE[j][i],PORT_TID_MASK[j][i]}) ||
            (DEST_OVERRIDE[j][i] && $isunknown({PORT_DEST_BASE[j][i],PORT_DEST_MASK[j][i]})))
-          $fatal(1,"Unknown stream destination mapping from input %0d to output %0d",i,j);
+          $fatal(1,"Unknown stream route mapping from input %0d to output %0d",i,j);
       end
     end
   end
@@ -581,7 +589,7 @@ module axi4s_switch #(
         push=0;
         if(s_valid[i]===1 && s_ready[i]===1) begin
           for(int j=0;j<NM;j++)
-            targets[j]=route_matches(j,i,s_dest[i]);
+            targets[j]=stream_route_matches(j,i,s_id[i],s_dest[i]);
           if($isunknown({s_id[i],s_dest[i],s_last[i],s_keep[i],s_strb[i]}) ||
              (s_strb[i]&~s_keep[i])!==0) malformed[i]<=1;
           else if(!targets || (MAP_IDS &&

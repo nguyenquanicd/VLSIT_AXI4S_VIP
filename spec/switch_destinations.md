@@ -31,3 +31,7 @@ In the example, source zero can multicast destinations 20h through 2Fh with diff
 
 
 Runtime qualification remains NOT_RUN.
+
+## Switch routing by TID and TDEST
+
+See [AXI4-Stream switch routing by TID and TDEST](switch_stream_routes.md). Runtime qualification remains NOT_RUN.

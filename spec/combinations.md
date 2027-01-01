@@ -68,3 +68,7 @@ See [Match and translate stream destinations independently per switch path](swit
 ## Queued descriptors per stream route
 
 See [Queue multiple AXI stream descriptors on the same route](same_route_queue.md). Runtime qualification remains NOT_RUN.
+
+## Switch routing by TID and TDEST
+
+See [AXI4-Stream switch routing by TID and TDEST](switch_stream_routes.md). Runtime qualification remains NOT_RUN.
