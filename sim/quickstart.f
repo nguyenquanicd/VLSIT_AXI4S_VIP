@@ -6,6 +6,7 @@ hdl/axi4s_checker.sv
 hdl/axi4s_if.sv
 hdl/axi4s_responder_if.sv
 hdl/axi4s_advanced.sv
+hdl/axi4s_packet_guard.sv
 uvm/axi4s_vip_pkg.sv
 uvm/axi4s_profile_pkg.sv
 examples/quickstart/axi4s_quickstart.sv
