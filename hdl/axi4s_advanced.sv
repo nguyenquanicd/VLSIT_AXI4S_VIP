@@ -91,7 +91,7 @@ package axi4s_packing_pkg;
   class repacker #(int S=4,M=8,IW=8,TW=8,U=1,
       bit PER_BYTE=0,COMPACT=1,DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0,int OUTPUT_USER_BITS=U,
       sideband_presence_t INPUT_PRESENT='1,int unsigned NO_LAST_PERIOD=1,bit METADATA_ONLY=0,
-      bit POSITION_AS_DATA=0,bit [7:0] POSITION_FILL=8'h00);
+      bit POSITION_AS_DATA=0,bit [7:0] POSITION_FILL=8'h00,bit OUTPUT_NO_KEEP=0);
     localparam int SU=U>0?(PER_BYTE?S:1)*U:1;
     localparam int MU=OUTPUT_USER_BITS>0?(PER_BYTE?M:1)*OUTPUT_USER_BITS:1;
     localparam int INPUT_FIELD=U>0?U:1;
@@ -114,10 +114,11 @@ package axi4s_packing_pkg;
     typedef bit [IW+TW-1:0] route_t;
     lane_t pending[$];
     local int unsigned packet_beats[route_t];
+    bit output_error;
 
     function void reset();
       pending.delete();
-      packet_beats.delete();
+      packet_beats.delete(); output_error=0;
     endfunction
 
     function bit push(input logic [S*8-1:0] data,input logic [S-1:0] keep,strb,
@@ -133,7 +134,11 @@ package axi4s_packing_pkg;
       if(!INPUT_PRESENT.dest) dest='0;
       if(!INPUT_PRESENT.user) user='0;
       if(!INPUT_PRESENT.last) last=NO_LAST_PERIOD==1;
-      if($isunknown({keep,strb,id,dest,last}) || (strb & ~keep)!==0) return 0;
+      if(output_error) return 0;
+      if($isunknown({keep,strb,id,dest,last}) || (strb & ~keep)!==0) begin
+        if(OUTPUT_NO_KEEP) output_error=1;
+        return 0;
+      end
       if(!INPUT_PRESENT.last && NO_LAST_PERIOD>1) begin
         route_t route;
         int unsigned count;
@@ -147,7 +152,7 @@ package axi4s_packing_pkg;
       lane='0; lane.id=id; lane.dest=dest;
       beat_user=U>0?user[INPUT_FIELD-1:0]:'0;
       for(int i=0;i<S;i++) begin
-        if(COMPACT && !keep[i]) continue;
+        if((COMPACT || OUTPUT_NO_KEEP) && !keep[i]) continue;
         lane.data=data[8*i+:8]; lane.keep=keep[i]; lane.strb=strb[i];
         lane.user=PER_BYTE && U>0?user[i*U+:INPUT_FIELD]:beat_user;
         pending.push_back(lane);
@@ -156,8 +161,8 @@ package axi4s_packing_pkg;
       if(start==pending.size()) begin
         // A separate terminal beat is essential if the prior group is
         // gone, empty, already closed or has incompatible metadata.
-        if(DROP_NULL && !PRESERVE_BEATS && !last) return 1;
-        if(FOLD_LAST && !PRESERVE_BEATS && last && start>0) begin
+        if((DROP_NULL || OUTPUT_NO_KEEP) && !PRESERVE_BEATS && !last) return 1;
+        if((FOLD_LAST || OUTPUT_NO_KEEP) && !PRESERVE_BEATS && last && start>0) begin
           if(!pending[$].empty && !pending[$].last && pending[$].id==id &&
              pending[$].dest==dest && (PER_BYTE || pending[$].user===beat_user)) begin
             pending[$].last=1;
@@ -172,11 +177,11 @@ package axi4s_packing_pkg;
       return 1;
     endfunction
 
-    function bit pop(input bit flush,output beat_t beat);
+    function bit pop(input bit flush,output beat_t beat,input bit end_of_stream=0);
       int n;
       lane_t first,lane;
       beat='0;
-      if(!pending.size()) return 0;
+      if(output_error || !pending.size()) return 0;
       first=pending[0]; beat.id=first.id; beat.dest=first.dest;
       n=0;
       while(n<M && n<pending.size()) begin
@@ -194,7 +199,19 @@ package axi4s_packing_pkg;
         beat.last=lane.last; n++;
         if(lane.last || lane.empty || lane.end_of_beat) break;
       end
-      if(!flush && n<M && n==pending.size() && !beat.last && !first.empty && !lane.end_of_beat) return 0;
+      if(OUTPUT_NO_KEEP) begin
+        if(first.empty) begin output_error=1; return 0; end
+        if(n<M) begin
+          if(end_of_stream || n<pending.size() || beat.last || lane.end_of_beat)
+            output_error=1;
+          return 0;
+        end
+        // Keep the last full candidate so a later null-only TLAST can
+        // terminate it without adding any payload bytes.
+        if(!end_of_stream && (INPUT_PRESENT.last || NO_LAST_PERIOD!=0) &&
+           n==pending.size() && !beat.last && !lane.end_of_beat) return 0;
+      end else if(!flush && n<M && n==pending.size() && !beat.last &&
+                  !first.empty && !lane.end_of_beat) return 0;
       repeat(n) void'(pending.pop_front());
       return 1;
     endfunction
@@ -210,7 +227,8 @@ module axi4s_width_adapter #(
     parameter axi4s_packing_pkg::sideband_presence_t INPUT_PRESENT='1,
     parameter int unsigned NO_LAST_PERIOD=1,
     parameter bit METADATA_ONLY=0,POSITION_AS_DATA=0,
-    parameter bit [7:0] POSITION_FILL=8'h00
+    parameter bit [7:0] POSITION_FILL=8'h00,
+    parameter bit OUTPUT_NO_KEEP=0
   )(
     input logic clk,rst_n,
     input logic s_valid,s_last,output logic s_ready,
@@ -227,12 +245,13 @@ module axi4s_width_adapter #(
   localparam int S=SDW/8,M=MDW/8;
   typedef axi4s_packing_pkg::repacker #(S,M,IW,TW,U,PER_BYTE,COMPACT,DROP_NULL,FOLD_LAST,
                                         PRESERVE_BEATS,OUTPUT_USER_BITS,INPUT_PRESENT,NO_LAST_PERIOD,
-                                        METADATA_ONLY,POSITION_AS_DATA,POSITION_FILL) packing_t;
+                                        METADATA_ONLY,POSITION_AS_DATA,POSITION_FILL,OUTPUT_NO_KEEP) packing_t;
   packing_t packer_state=new();
   int unsigned age;
   initial if(SDW<8 || MDW<8 || SDW%8 || MDW%8 || IW<1 || TW<1 ||
              U<0 || OUTPUT_USER_BITS<0 || (!PER_BYTE && U!=OUTPUT_USER_BITS) ||
-             CAPACITY<S || FLUSH_CYCLES<0 || (METADATA_ONLY && !INPUT_PRESENT.keep && S!=1))
+             CAPACITY<S || (OUTPUT_NO_KEEP && CAPACITY<S+M) || FLUSH_CYCLES<0 ||
+             (METADATA_ONLY && !INPUT_PRESENT.keep && S!=1))
     $fatal(1,"Invalid AXIS adapter geometry");
 
   always @(posedge clk or negedge rst_n) begin
@@ -258,7 +277,8 @@ module axi4s_width_adapter #(
           if(packer_state.pending.size()) age++; else age=0;
         end
       end
-      s_ready<=(packer_state.pending.size()<=CAPACITY-S);
+      if(packer_state.output_error) malformed<=1;
+      s_ready<=!packer_state.output_error && packer_state.pending.size()<=CAPACITY-S;
     end
   end
 endmodule
@@ -275,7 +295,8 @@ module axi4s_async_width_adapter #(
     parameter axi4s_packing_pkg::sideband_presence_t INPUT_PRESENT='1,
     parameter int unsigned NO_LAST_PERIOD=1,
     parameter bit METADATA_ONLY=0,POSITION_AS_DATA=0,
-    parameter bit [7:0] POSITION_FILL=8'h00
+    parameter bit [7:0] POSITION_FILL=8'h00,
+    parameter bit OUTPUT_NO_KEEP=0
   )(
     input logic s_clk,s_rst_n,m_clk,m_rst_n,
     input logic s_valid,s_last,output wire s_ready,
@@ -324,7 +345,8 @@ module axi4s_async_width_adapter #(
     .FLUSH_CYCLES(FLUSH_CYCLES),.DROP_NULL(DROP_NULL),.FOLD_LAST(FOLD_LAST),
     .PRESERVE_BEATS(PRESERVE_BEATS),.OUTPUT_USER_BITS(OUTPUT_USER_BITS),
     .INPUT_PRESENT(INPUT_PRESENT),.NO_LAST_PERIOD(NO_LAST_PERIOD),.METADATA_ONLY(METADATA_ONLY),
-    .POSITION_AS_DATA(POSITION_AS_DATA),.POSITION_FILL(POSITION_FILL)) repack(
+    .POSITION_AS_DATA(POSITION_AS_DATA),.POSITION_FILL(POSITION_FILL),
+    .OUTPUT_NO_KEEP(OUTPUT_NO_KEEP)) repack(
     .clk(s_clk),.rst_n(s_link_rst_n),.s_valid,.s_last,.s_ready(accept_input),
     .s_data,.s_keep,.s_strb,.s_id,.s_dest,.s_user,
     .m_valid(packed_valid),.m_ready(packed_ready),.m_last(incoming.last),

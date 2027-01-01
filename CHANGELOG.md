@@ -1,5 +1,7 @@
 # Unreleased
 
+Added full-width AXI4-Stream output for sinks without TKEEP, with null compaction, trailing TLAST folding and explicit rejection of unrepresentable groups.
+
 Initial unverified initiator and pin monitor preview.
 
 ## Unreleased block API
