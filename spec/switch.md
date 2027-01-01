@@ -2,7 +2,7 @@
 
 ## Routing
 
-axi4s_switch is a synchronous simulation component. Set NS and NM to the input and output counts. All ports use DW data bits, TW destination bits and UW user bits. Each input uses IW identifier bits. By default an output prepends the zero-based source index to TID, so configure the receiver for IW + $clog2(NS) bits. TDEST, TUSER, TKEEP, TSTRB, TDATA and TLAST pass through unchanged.
+axi4s_switch is a synchronous simulation component. Set NS and NM to the input and output counts. All ports use DW data bits, TW destination bits and UW user bits. Each input uses IW identifier bits. By default an output prepends the zero-based source index to TID, so configure the receiver for IW + $clog2(NS) bits. TDEST, TUSER, TKEEP, TSTRB, TDATA and TLAST pass through by default. Output paths can apply destination mapping and [per-byte TUSER width matching](switch_user_widths.md).
 
 * Output j matches when TDEST and BASE[j] agree at every set bit of MASK[j]. The default single output accepts every destination. A zero mask is a wildcard. With multiple outputs configure every match or explicitly enable multicast.
 * MULTICAST defaults to zero. Multiple matches then drop the accepted beat and set ambiguous for that input. No match sets unmapped. Unknown route, LAST or qualifiers and strobes outside KEEP set malformed and drop the beat. All three indications are sticky until reset. A dropped beat can interrupt a packet.

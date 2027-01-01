@@ -10,6 +10,8 @@ For example, `axi4s_width_adapter #(.SDW(24),.MDW(40),.PER_BYTE(1),.U(2),.OUTPUT
 
 The `OUTPUT_USER_BITS` parameter follows `PRESERVE_BEATS` in `width_converter`. For example, `width_converter #(24,40,8,8,2,1,1,0,0,0,3)` has a six-bit USER field in its source item and a fifteen-bit USER field in its destination item.
 
+For multiple receivers with different metadata widths, use [switch port TUSER widths](switch_user_widths.md).
+
 See [Arm AMBA AXI-Stream §2.9.2](https://documentation-service.arm.com/static/64819f1516f0f201aa6b963c#page=30).
 
 Runtime qualification remains NOT_RUN.

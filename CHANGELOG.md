@@ -145,3 +145,7 @@ See [AXI4-Stream TUSER width matching](spec/user_width_matching.md). Runtime qua
 ## AXI4-Stream optional source sideband defaults
 
 See [AXI4-Stream defaults for optional source sidebands](spec/optional_sidebands.md). Runtime qualification remains NOT_RUN.
+
+## AXI4-Stream switch per-port TUSER widths
+
+See [per-port TUSER widths in the AXI4-Stream switch](spec/switch_user_widths.md). Runtime qualification remains NOT_RUN.

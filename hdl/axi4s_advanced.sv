@@ -378,7 +378,10 @@ module axi4s_switch #(
   parameter logic [TW-1:0] PORT_DEST_MASK[NM][NS]='{default:'{default:'0}},
   parameter logic [TW-1:0] PORT_DEST_XOR[NM][NS]='{default:'{default:'0}},
   parameter logic [IW-1:0] PORT_TID_BASE[NM][NS]='{default:'{default:'0}},
-  parameter logic [IW-1:0] PORT_TID_MASK[NM][NS]='{default:'{default:'0}}
+  parameter logic [IW-1:0] PORT_TID_MASK[NM][NS]='{default:'{default:'0}},
+  parameter bit PER_BYTE_USER=0,
+  parameter int unsigned INPUT_USER_BITS[NS]='{default:(DW>=8?UW/(DW/8):0)},
+  parameter int unsigned OUTPUT_USER_BITS[NM]='{default:(DW>=8?UW/(DW/8):0)}
 )(
   input logic clk,rst_n,
   input logic [NS-1:0] s_valid,s_last,
@@ -406,6 +409,23 @@ module axi4s_switch #(
     logic [UW-1:0] user;
     logic last;
   } beat_t;
+  localparam int LANES=DW/8;
+
+  function automatic logic [UW-1:0] user_for_port(input int output_index,input_index,
+      input logic [UW-1:0] original_user);
+    int unsigned source_width,destination_width,common_width;
+    logic [UW-1:0] port_user;
+    if(!PER_BYTE_USER) return original_user;
+    source_width=INPUT_USER_BITS[input_index];
+    destination_width=OUTPUT_USER_BITS[output_index];
+    common_width=source_width<destination_width?source_width:destination_width;
+    port_user='0;
+    for(int lane=0;lane<LANES;lane++)
+      for(int b=0;b<common_width;b++)
+        port_user[lane*destination_width+b]=original_user[lane*source_width+b];
+    return port_user;
+  endfunction
+
   // Widen before subtraction and addition so a translated interval
   // cannot wrap silently, including for IDs wider than a host integer.
   localparam int CALC_W=(IW>MW?IW:MW)+1;
@@ -506,6 +526,14 @@ module axi4s_switch #(
     if(MW<1 || (!MAP_IDS && MW<IW+$clog2(NS)))
       $fatal(1,"Output ID cannot encode all sources");
     if(LOCAL_IDS && !MAP_IDS) $fatal(1,"LOCAL_IDS requires MAP_IDS");
+    if(PER_BYTE_USER && LANES>0) begin
+      foreach(INPUT_USER_BITS[i])
+        if($isunknown(INPUT_USER_BITS[i]) || INPUT_USER_BITS[i]>UW/LANES)
+          $fatal(1,"Input %0d TUSER fields exceed UW",i);
+      foreach(OUTPUT_USER_BITS[j])
+        if($isunknown(OUTPUT_USER_BITS[j]) || OUTPUT_USER_BITS[j]>UW/LANES)
+          $fatal(1,"Output %0d TUSER fields exceed UW",j);
+    end
     for(int j=0;j<NM;j++) begin
       if($isunknown(CONNECT[j])) $fatal(1,"Unknown connectivity on output %0d",j);
       for(int i=0;i<NS;i++) if(CONNECT[j][i]) begin
@@ -588,7 +616,7 @@ module axi4s_switch #(
           m_strb[j]<=fifo[src][slot].strb;
           m_id[j]<=MW'(port_id(j,src,fifo[src][slot].id));
           m_dest[j]<=fifo[src][slot].dest ^ PORT_DEST_XOR[j][src];
-          m_user[j]<=fifo[src][slot].user;
+          m_user[j]<=user_for_port(j,src,fifo[src][slot].user);
           m_last[j]<=fifo[src][slot].last;
           m_valid[j]<=1;
           // The holding register owns the transferred copy until handshake.
