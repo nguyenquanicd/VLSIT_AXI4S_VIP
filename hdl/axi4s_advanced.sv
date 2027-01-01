@@ -90,7 +90,8 @@ package axi4s_packing_pkg;
 
   class repacker #(int S=4,M=8,IW=8,TW=8,U=1,
       bit PER_BYTE=0,COMPACT=1,DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0,int OUTPUT_USER_BITS=U,
-      sideband_presence_t INPUT_PRESENT='1,int unsigned NO_LAST_PERIOD=1,bit METADATA_ONLY=0);
+      sideband_presence_t INPUT_PRESENT='1,int unsigned NO_LAST_PERIOD=1,bit METADATA_ONLY=0,
+      bit POSITION_AS_DATA=0,bit [7:0] POSITION_FILL=8'h00);
     localparam int SU=U>0?(PER_BYTE?S:1)*U:1;
     localparam int MU=OUTPUT_USER_BITS>0?(PER_BYTE?M:1)*OUTPUT_USER_BITS:1;
     localparam int INPUT_FIELD=U>0?U:1;
@@ -182,6 +183,10 @@ package axi4s_packing_pkg;
         lane=pending[n];
         if(n && (lane.empty || lane.id!=first.id || lane.dest!=first.dest ||
                  (!PER_BYTE && lane.user!==first.user))) break;
+        if(POSITION_AS_DATA && lane.keep && !lane.strb) begin
+          lane.data=POSITION_FILL;
+          lane.strb=1;
+        end
         beat.data[8*n+:8]=lane.data;
         beat.keep[n]=lane.keep; beat.strb[n]=lane.strb;
         if(OUTPUT_USER_BITS>0)
@@ -204,7 +209,8 @@ module axi4s_width_adapter #(
     parameter int OUTPUT_USER_BITS=U,
     parameter axi4s_packing_pkg::sideband_presence_t INPUT_PRESENT='1,
     parameter int unsigned NO_LAST_PERIOD=1,
-    parameter bit METADATA_ONLY=0
+    parameter bit METADATA_ONLY=0,POSITION_AS_DATA=0,
+    parameter bit [7:0] POSITION_FILL=8'h00
   )(
     input logic clk,rst_n,
     input logic s_valid,s_last,output logic s_ready,
@@ -221,7 +227,7 @@ module axi4s_width_adapter #(
   localparam int S=SDW/8,M=MDW/8;
   typedef axi4s_packing_pkg::repacker #(S,M,IW,TW,U,PER_BYTE,COMPACT,DROP_NULL,FOLD_LAST,
                                         PRESERVE_BEATS,OUTPUT_USER_BITS,INPUT_PRESENT,NO_LAST_PERIOD,
-                                        METADATA_ONLY) packing_t;
+                                        METADATA_ONLY,POSITION_AS_DATA,POSITION_FILL) packing_t;
   packing_t packer_state=new();
   int unsigned age;
   initial if(SDW<8 || MDW<8 || SDW%8 || MDW%8 || IW<1 || TW<1 ||
@@ -268,7 +274,8 @@ module axi4s_async_width_adapter #(
     parameter int OUTPUT_USER_BITS=U,
     parameter axi4s_packing_pkg::sideband_presence_t INPUT_PRESENT='1,
     parameter int unsigned NO_LAST_PERIOD=1,
-    parameter bit METADATA_ONLY=0
+    parameter bit METADATA_ONLY=0,POSITION_AS_DATA=0,
+    parameter bit [7:0] POSITION_FILL=8'h00
   )(
     input logic s_clk,s_rst_n,m_clk,m_rst_n,
     input logic s_valid,s_last,output wire s_ready,
@@ -316,7 +323,8 @@ module axi4s_async_width_adapter #(
     .PER_BYTE(PER_BYTE),.COMPACT(COMPACT),.CAPACITY(CAPACITY),
     .FLUSH_CYCLES(FLUSH_CYCLES),.DROP_NULL(DROP_NULL),.FOLD_LAST(FOLD_LAST),
     .PRESERVE_BEATS(PRESERVE_BEATS),.OUTPUT_USER_BITS(OUTPUT_USER_BITS),
-    .INPUT_PRESENT(INPUT_PRESENT),.NO_LAST_PERIOD(NO_LAST_PERIOD),.METADATA_ONLY(METADATA_ONLY)) repack(
+    .INPUT_PRESENT(INPUT_PRESENT),.NO_LAST_PERIOD(NO_LAST_PERIOD),.METADATA_ONLY(METADATA_ONLY),
+    .POSITION_AS_DATA(POSITION_AS_DATA),.POSITION_FILL(POSITION_FILL)) repack(
     .clk(s_clk),.rst_n(s_link_rst_n),.s_valid,.s_last,.s_ready(accept_input),
     .s_data,.s_keep,.s_strb,.s_id,.s_dest,.s_user,
     .m_valid(packed_valid),.m_ready(packed_ready),.m_last(incoming.last),
@@ -387,7 +395,9 @@ module axi4s_switch #(
   parameter bit PER_BYTE_USER=0,
   parameter int unsigned INPUT_USER_BITS[NS]='{default:(DW>=8?UW/(DW/8):0)},
   parameter int unsigned OUTPUT_USER_BITS[NM]='{default:(DW>=8?UW/(DW/8):0)},
-  parameter bit CONTINUOUS_PACKETS=0
+  parameter bit CONTINUOUS_PACKETS=0,
+  parameter bit [NM-1:0] POSITION_AS_DATA_PORTS='0,
+  parameter bit [7:0] PORT_POSITION_FILL[NM]='{default:8'h00}
 )(
   input logic clk,rst_n,
   input logic [NS-1:0] s_valid,s_last,
@@ -618,6 +628,7 @@ module axi4s_switch #(
         m_valid[j]<=0;
         for(int n=0;n<(locked[j]?1:NS);n++) begin
           bit eligible;
+          beat_t delivered;
           src=locked[j]?locked_source[j]:(cursor[j]+n)%NS;
           eligible=0;
           offset=0;
@@ -630,13 +641,19 @@ module axi4s_switch #(
             offset++;
           end
           if(!eligible) continue;
-          m_data[j]<=fifo[src][slot].data;
-          m_keep[j]<=fifo[src][slot].keep;
-          m_strb[j]<=fifo[src][slot].strb;
-          m_id[j]<=MW'(port_id(j,src,fifo[src][slot].id));
-          m_dest[j]<=fifo[src][slot].dest ^ PORT_DEST_XOR[j][src];
-          m_user[j]<=user_for_port(j,src,fifo[src][slot].user);
-          m_last[j]<=fifo[src][slot].last;
+          delivered=fifo[src][slot];
+          if(POSITION_AS_DATA_PORTS[j])
+            for(int lane=0;lane<LANES;lane++) if(delivered.keep[lane] && !delivered.strb[lane]) begin
+              delivered.data[8*lane+:8]=PORT_POSITION_FILL[j];
+              delivered.strb[lane]=1;
+            end
+          m_data[j]<=delivered.data;
+          m_keep[j]<=delivered.keep;
+          m_strb[j]<=delivered.strb;
+          m_id[j]<=MW'(port_id(j,src,delivered.id));
+          m_dest[j]<=delivered.dest ^ PORT_DEST_XOR[j][src];
+          m_user[j]<=user_for_port(j,src,delivered.user);
+          m_last[j]<=delivered.last;
           m_valid[j]<=1;
           // The holding register owns the transferred copy until handshake.
           if((CONTINUOUS_PACKETS || PACKET_LOCK[j]) && !fifo[src][slot].last) begin

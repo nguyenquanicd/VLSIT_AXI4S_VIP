@@ -12,6 +12,8 @@ Use [optional source sidebands](optional_sidebands.md) to supply standard defaul
 * CAPACITY counts buffered lane entries in addition to the output register. Reserve at least one complete input beat. s_ready allows room for the worst case. A stalled valid output is held until handshake. A partial group flushes under capacity pressure or after FLUSH_CYCLES available output cycles. Set zero for immediate emission. The offline converter packs greedily, so physical beat boundaries may differ.
 * Invalid strobes outside KEEP or unknown route, LAST or qualifiers cause an accepted input to be dropped and latch malformed. Reset clears this flag, pending lanes and the output register. Offline conversion rejects the complete item and returns a null output on invalid input.
 
+Select [position-byte conversion](position_byte_conversion.md) at an endpoint that accepts data bytes but has no position-byte support.
+
 ## Example with 24-bit input and 40-bit output
 
 The UVM task and pin wiring illustrate separate uses. Supply the clock and reset and start the sink once, directly or through its typed responder. Post response policies for programmable stalls or set continuous_ready.

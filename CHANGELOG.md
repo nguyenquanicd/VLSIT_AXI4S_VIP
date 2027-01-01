@@ -157,3 +157,7 @@ See [AXI4-Stream metadata-only width conversion](spec/metadata_only.md). Runtime
 ## AXI4-Stream Continuous_Packets switch profile
 
 See [Continuous_Packets switch profile](spec/continuous_packets.md). Runtime qualification remains NOT_RUN.
+
+## AXI4-Stream position-byte receiver adaptation
+
+See [position-byte receiver adaptation](spec/position_byte_conversion.md). Runtime qualification remains NOT_RUN.

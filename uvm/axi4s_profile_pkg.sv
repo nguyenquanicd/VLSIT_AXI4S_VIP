@@ -489,14 +489,14 @@ package axi4s_profile_pkg;
   class width_converter #(int SDW=32,MDW=64,IW=8,TW=8,U=1,
       bit PER_BYTE=0,COMPACT=1,DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0,int OUTPUT_USER_BITS=U,
       axi4s_packing_pkg::sideband_presence_t INPUT_PRESENT='1,int unsigned NO_LAST_PERIOD=1,
-      bit METADATA_ONLY=0);
+      bit METADATA_ONLY=0,POSITION_AS_DATA=0,bit [7:0] POSITION_FILL=8'h00);
     localparam int SU=U>0?(PER_BYTE?SDW/8:1)*U:1;
     localparam int MU=OUTPUT_USER_BITS>0?(PER_BYTE?MDW/8:1)*OUTPUT_USER_BITS:1;
     typedef transfer_item #(SDW,IW,TW,SU) src_t;
     typedef transfer_item #(MDW,IW,TW,MU) dst_t;
     typedef axi4s_packing_pkg::repacker #(SDW/8,MDW/8,IW,TW,U,PER_BYTE,COMPACT,DROP_NULL,FOLD_LAST,
                                        PRESERVE_BEATS,OUTPUT_USER_BITS,INPUT_PRESENT,NO_LAST_PERIOD,
-                                       METADATA_ONLY) packing_t;
+                                       METADATA_ONLY,POSITION_AS_DATA,POSITION_FILL) packing_t;
     static function bit convert(input src_t source,output dst_t converted);
       packing_t state;
       packing_t::beat_t b;
