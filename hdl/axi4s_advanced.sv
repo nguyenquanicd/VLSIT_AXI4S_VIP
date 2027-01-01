@@ -84,15 +84,18 @@ endinterface
 // use the same rules for byte positions and metadata boundaries.
 package axi4s_packing_pkg;
   timeunit 1ns; timeprecision 1ps;
-  class repacker #(int S=4,M=8,IW=8,TW=8,U=1,bit PER_BYTE=0,COMPACT=1,DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0);
-    localparam int SU=PER_BYTE?S*U:U;
-    localparam int MU=PER_BYTE?M*U:U;
+  class repacker #(int S=4,M=8,IW=8,TW=8,U=1,
+      bit PER_BYTE=0,COMPACT=1,DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0,int OUTPUT_USER_BITS=U);
+    localparam int SU=U>0?(PER_BYTE?S:1)*U:1;
+    localparam int MU=OUTPUT_USER_BITS>0?(PER_BYTE?M:1)*OUTPUT_USER_BITS:1;
+    localparam int INPUT_FIELD=U>0?U:1;
+    localparam int OUTPUT_FIELD=OUTPUT_USER_BITS>0?OUTPUT_USER_BITS:1;
     typedef struct packed {
       logic [7:0] data;
       logic keep,strb,last,empty,end_of_beat;
       logic [IW-1:0] id;
       logic [TW-1:0] dest;
-      logic [U-1:0] user;
+      logic [INPUT_FIELD-1:0] user;
     } lane_t;
     typedef struct packed {
       logic [M*8-1:0] data;
@@ -108,14 +111,16 @@ package axi4s_packing_pkg;
         input logic [IW-1:0] id,input logic [TW-1:0] dest,
         input logic [SU-1:0] user,input logic last);
       lane_t lane;
+      logic [INPUT_FIELD-1:0] beat_user;
       int start;
       if($isunknown({keep,strb,id,dest,last}) || (strb & ~keep)!==0) return 0;
       start=pending.size();
       lane='0; lane.id=id; lane.dest=dest;
+      beat_user=U>0?user[INPUT_FIELD-1:0]:'0;
       for(int i=0;i<S;i++) begin
         if(COMPACT && !keep[i]) continue;
         lane.data=data[8*i+:8]; lane.keep=keep[i]; lane.strb=strb[i];
-        lane.user=user[(PER_BYTE?i*U:0)+:U];
+        lane.user=PER_BYTE && U>0?user[i*U+:INPUT_FIELD]:beat_user;
         pending.push_back(lane);
       end
       // Even a null-only beat may carry a packet terminator or beat USER.
@@ -125,12 +130,12 @@ package axi4s_packing_pkg;
         if(DROP_NULL && !PRESERVE_BEATS && !last) return 1;
         if(FOLD_LAST && !PRESERVE_BEATS && last && start>0) begin
           if(!pending[$].empty && !pending[$].last && pending[$].id==id &&
-             pending[$].dest==dest && (PER_BYTE || pending[$].user===user[U-1:0])) begin
+             pending[$].dest==dest && (PER_BYTE || pending[$].user===beat_user)) begin
             pending[$].last=1;
             return 1;
           end
         end
-        lane.empty=1; lane.user=PER_BYTE?'0:user[U-1:0];
+        lane.empty=1; lane.user=PER_BYTE?'0:beat_user;
         pending.push_back(lane);
       end
       pending[$].last=last;
@@ -151,7 +156,8 @@ package axi4s_packing_pkg;
                  (!PER_BYTE && lane.user!==first.user))) break;
         beat.data[8*n+:8]=lane.data;
         beat.keep[n]=lane.keep; beat.strb[n]=lane.strb;
-        beat.user[(PER_BYTE?n*U:0)+:U]=lane.user;
+        if(OUTPUT_USER_BITS>0)
+          beat.user[(PER_BYTE?n*OUTPUT_USER_BITS:0)+:OUTPUT_FIELD]=OUTPUT_FIELD'(lane.user);
         beat.last=lane.last; n++;
         if(lane.last || lane.empty || lane.end_of_beat) break;
       end
@@ -166,26 +172,29 @@ module axi4s_width_adapter #(
     parameter int SDW=32,MDW=64,IW=8,TW=8,U=1,
     parameter bit PER_BYTE=0,COMPACT=1,
     parameter int CAPACITY=(SDW+MDW)/8,FLUSH_CYCLES=2,
-    parameter bit DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0
+    parameter bit DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0,
+    parameter int OUTPUT_USER_BITS=U
   )(
     input logic clk,rst_n,
     input logic s_valid,s_last,output logic s_ready,
     input logic [SDW-1:0] s_data,input logic [SDW/8-1:0] s_keep,s_strb,
     input logic [IW-1:0] s_id,input logic [TW-1:0] s_dest,
-    input logic [(PER_BYTE?SDW/8:1)*U-1:0] s_user,
+    input logic [(U>0?(PER_BYTE?SDW/8:1)*U:1)-1:0] s_user,
     output logic m_valid,m_last,input logic m_ready,
     output logic [MDW-1:0] m_data,output logic [MDW/8-1:0] m_keep,m_strb,
     output logic [IW-1:0] m_id,output logic [TW-1:0] m_dest,
-    output logic [(PER_BYTE?MDW/8:1)*U-1:0] m_user,
+    output logic [(OUTPUT_USER_BITS>0?(PER_BYTE?MDW/8:1)*OUTPUT_USER_BITS:1)-1:0] m_user,
     output logic malformed
   );
   timeunit 1ns; timeprecision 1ps;
   localparam int S=SDW/8,M=MDW/8;
-  typedef axi4s_packing_pkg::repacker #(S,M,IW,TW,U,PER_BYTE,COMPACT,DROP_NULL,FOLD_LAST,PRESERVE_BEATS) packing_t;
+  typedef axi4s_packing_pkg::repacker #(S,M,IW,TW,U,PER_BYTE,COMPACT,DROP_NULL,FOLD_LAST,
+                                        PRESERVE_BEATS,OUTPUT_USER_BITS) packing_t;
   packing_t packer_state=new();
   int unsigned age;
   initial if(SDW<8 || MDW<8 || SDW%8 || MDW%8 || IW<1 || TW<1 ||
-             U<1 || CAPACITY<S || FLUSH_CYCLES<0) $fatal(1,"Invalid AXIS adapter geometry");
+             U<0 || OUTPUT_USER_BITS<0 || (!PER_BYTE && U!=OUTPUT_USER_BITS) ||
+             CAPACITY<S || FLUSH_CYCLES<0) $fatal(1,"Invalid AXIS adapter geometry");
 
   always @(posedge clk or negedge rst_n) begin
     packing_t::beat_t next_beat;
@@ -222,23 +231,24 @@ module axi4s_async_width_adapter #(
     parameter bit PER_BYTE=0,COMPACT=1,
     parameter int CAPACITY=(SDW+MDW)/8,FLUSH_CYCLES=2,
     parameter int DEPTH=8,SYNC_STAGES=2,
-    parameter bit DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0
+    parameter bit DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0,
+    parameter int OUTPUT_USER_BITS=U
   )(
     input logic s_clk,s_rst_n,m_clk,m_rst_n,
     input logic s_valid,s_last,output wire s_ready,
     input logic [SDW-1:0] s_data,input logic [SDW/8-1:0] s_keep,s_strb,
     input logic [IW-1:0] s_id,input logic [TW-1:0] s_dest,
-    input logic [(PER_BYTE?SDW/8:1)*U-1:0] s_user,
+    input logic [(U>0?(PER_BYTE?SDW/8:1)*U:1)-1:0] s_user,
     output wire m_valid,m_last,input logic m_ready,
     output wire [MDW-1:0] m_data,output wire [MDW/8-1:0] m_keep,m_strb,
     output wire [IW-1:0] m_id,output wire [TW-1:0] m_dest,
-    output wire [(PER_BYTE?MDW/8:1)*U-1:0] m_user,
+    output wire [(OUTPUT_USER_BITS>0?(PER_BYTE?MDW/8:1)*OUTPUT_USER_BITS:1)-1:0] m_user,
     output wire malformed,s_link_rst_n,m_link_rst_n
   );
   timeunit 1ns; timeprecision 1ps;
   localparam int A=DEPTH>=2?$clog2(DEPTH):1;
   localparam int STAGES=SYNC_STAGES>=2?SYNC_STAGES:2;
-  localparam int MU=(PER_BYTE?MDW/8:1)*U;
+  localparam int MU=OUTPUT_USER_BITS>0?(PER_BYTE?MDW/8:1)*OUTPUT_USER_BITS:1;
   typedef struct packed {
     logic [MDW-1:0] data;
     logic [MDW/8-1:0] keep,strb;
@@ -269,7 +279,7 @@ module axi4s_async_width_adapter #(
   axi4s_width_adapter #(.SDW(SDW),.MDW(MDW),.IW(IW),.TW(TW),.U(U),
     .PER_BYTE(PER_BYTE),.COMPACT(COMPACT),.CAPACITY(CAPACITY),
     .FLUSH_CYCLES(FLUSH_CYCLES),.DROP_NULL(DROP_NULL),.FOLD_LAST(FOLD_LAST),
-    .PRESERVE_BEATS(PRESERVE_BEATS)) repack(
+    .PRESERVE_BEATS(PRESERVE_BEATS),.OUTPUT_USER_BITS(OUTPUT_USER_BITS)) repack(
     .clk(s_clk),.rst_n(s_link_rst_n),.s_valid,.s_last,.s_ready(accept_input),
     .s_data,.s_keep,.s_strb,.s_id,.s_dest,.s_user,
     .m_valid(packed_valid),.m_ready(packed_ready),.m_last(incoming.last),

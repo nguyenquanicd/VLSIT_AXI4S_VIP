@@ -1,6 +1,6 @@
 # Preserve input beat boundaries
 
-Set PRESERVE_BEATS on axi4s_width_adapter or axi4s_async_width_adapter. For offline conversion use the final width_converter parameter. The default is zero.
+Set PRESERVE_BEATS on axi4s_width_adapter or axi4s_async_width_adapter. For offline conversion use the PRESERVE_BEATS width_converter parameter. The default is zero.
 
 With preservation enabled, lanes from consecutive accepted input beats never merge. A wide beat can still split into several output beats. Only its final fragment carries the input TLAST. The converter emits the final partial fragment as soon as the output can accept it. KEEP and STRB on padding lanes are zero.
 
