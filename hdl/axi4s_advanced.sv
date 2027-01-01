@@ -90,7 +90,7 @@ package axi4s_packing_pkg;
 
   class repacker #(int S=4,M=8,IW=8,TW=8,U=1,
       bit PER_BYTE=0,COMPACT=1,DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0,int OUTPUT_USER_BITS=U,
-      sideband_presence_t INPUT_PRESENT='1,int unsigned NO_LAST_PERIOD=1);
+      sideband_presence_t INPUT_PRESENT='1,int unsigned NO_LAST_PERIOD=1,bit METADATA_ONLY=0);
     localparam int SU=U>0?(PER_BYTE?S:1)*U:1;
     localparam int MU=OUTPUT_USER_BITS>0?(PER_BYTE?M:1)*OUTPUT_USER_BITS:1;
     localparam int INPUT_FIELD=U>0?U:1;
@@ -126,7 +126,8 @@ package axi4s_packing_pkg;
       logic [INPUT_FIELD-1:0] beat_user;
       int start;
       if(!INPUT_PRESENT.keep) keep='1;
-      if(!INPUT_PRESENT.strb) strb=keep;
+      if(METADATA_ONLY) data='0;
+      if(METADATA_ONLY || !INPUT_PRESENT.strb) strb=keep;
       if(!INPUT_PRESENT.id) id='0;
       if(!INPUT_PRESENT.dest) dest='0;
       if(!INPUT_PRESENT.user) user='0;
@@ -202,7 +203,8 @@ module axi4s_width_adapter #(
     parameter bit DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0,
     parameter int OUTPUT_USER_BITS=U,
     parameter axi4s_packing_pkg::sideband_presence_t INPUT_PRESENT='1,
-    parameter int unsigned NO_LAST_PERIOD=1
+    parameter int unsigned NO_LAST_PERIOD=1,
+    parameter bit METADATA_ONLY=0
   )(
     input logic clk,rst_n,
     input logic s_valid,s_last,output logic s_ready,
@@ -218,12 +220,14 @@ module axi4s_width_adapter #(
   timeunit 1ns; timeprecision 1ps;
   localparam int S=SDW/8,M=MDW/8;
   typedef axi4s_packing_pkg::repacker #(S,M,IW,TW,U,PER_BYTE,COMPACT,DROP_NULL,FOLD_LAST,
-                                        PRESERVE_BEATS,OUTPUT_USER_BITS,INPUT_PRESENT,NO_LAST_PERIOD) packing_t;
+                                        PRESERVE_BEATS,OUTPUT_USER_BITS,INPUT_PRESENT,NO_LAST_PERIOD,
+                                        METADATA_ONLY) packing_t;
   packing_t packer_state=new();
   int unsigned age;
   initial if(SDW<8 || MDW<8 || SDW%8 || MDW%8 || IW<1 || TW<1 ||
              U<0 || OUTPUT_USER_BITS<0 || (!PER_BYTE && U!=OUTPUT_USER_BITS) ||
-             CAPACITY<S || FLUSH_CYCLES<0) $fatal(1,"Invalid AXIS adapter geometry");
+             CAPACITY<S || FLUSH_CYCLES<0 || (METADATA_ONLY && !INPUT_PRESENT.keep && S!=1))
+    $fatal(1,"Invalid AXIS adapter geometry");
 
   always @(posedge clk or negedge rst_n) begin
     packing_t::beat_t next_beat;
@@ -263,7 +267,8 @@ module axi4s_async_width_adapter #(
     parameter bit DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0,
     parameter int OUTPUT_USER_BITS=U,
     parameter axi4s_packing_pkg::sideband_presence_t INPUT_PRESENT='1,
-    parameter int unsigned NO_LAST_PERIOD=1
+    parameter int unsigned NO_LAST_PERIOD=1,
+    parameter bit METADATA_ONLY=0
   )(
     input logic s_clk,s_rst_n,m_clk,m_rst_n,
     input logic s_valid,s_last,output wire s_ready,
@@ -311,7 +316,7 @@ module axi4s_async_width_adapter #(
     .PER_BYTE(PER_BYTE),.COMPACT(COMPACT),.CAPACITY(CAPACITY),
     .FLUSH_CYCLES(FLUSH_CYCLES),.DROP_NULL(DROP_NULL),.FOLD_LAST(FOLD_LAST),
     .PRESERVE_BEATS(PRESERVE_BEATS),.OUTPUT_USER_BITS(OUTPUT_USER_BITS),
-    .INPUT_PRESENT(INPUT_PRESENT),.NO_LAST_PERIOD(NO_LAST_PERIOD)) repack(
+    .INPUT_PRESENT(INPUT_PRESENT),.NO_LAST_PERIOD(NO_LAST_PERIOD),.METADATA_ONLY(METADATA_ONLY)) repack(
     .clk(s_clk),.rst_n(s_link_rst_n),.s_valid,.s_last,.s_ready(accept_input),
     .s_data,.s_keep,.s_strb,.s_id,.s_dest,.s_user,
     .m_valid(packed_valid),.m_ready(packed_ready),.m_last(incoming.last),

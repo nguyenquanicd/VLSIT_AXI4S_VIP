@@ -22,6 +22,8 @@ axi4s_width_adapter #(.SDW(24), .MDW(40), .INPUT_PRESENT(SOURCE_PINS),
 
 Choose constant-low TLAST only when the downstream path can make progress without packet boundaries. When data width changes, the output can include null padding and still needs TKEEP if the receiver must distinguish those lanes.
 
+For interfaces without a payload, use [metadata-only width conversion](metadata_only.md).
+
 See [Arm AMBA AXI-Stream §3.1](https://documentation-service.arm.com/static/64819f1516f0f201aa6b963c#page=34).
 
 Runtime qualification remains NOT_RUN.

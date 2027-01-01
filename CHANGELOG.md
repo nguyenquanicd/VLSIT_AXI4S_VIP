@@ -149,3 +149,7 @@ See [AXI4-Stream defaults for optional source sidebands](spec/optional_sidebands
 ## AXI4-Stream switch per-port TUSER widths
 
 See [per-port TUSER widths in the AXI4-Stream switch](spec/switch_user_widths.md). Runtime qualification remains NOT_RUN.
+
+## AXI4-Stream metadata-only width conversion
+
+See [AXI4-Stream metadata-only width conversion](spec/metadata_only.md). Runtime qualification remains NOT_RUN.
