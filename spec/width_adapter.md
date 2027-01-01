@@ -2,6 +2,8 @@
 
 Use axi4s_width_adapter between two synchronous endpoints or use axi4s_profile_pkg::width_converter to repack a transaction before sending it with a typed driver. Both paths use axi4s_packing_pkg::repacker. For separate clocks use axi4s_async_width_adapter. Both pin adapters are simulation components. Qualification requires an independent RTL reference.
 
+Use [optional source sidebands](optional_sidebands.md) to supply standard defaults and packet framing when wires are absent on the source.
+
 ## Byte and route rules
 
 * SDW and MDW are positive multiples of eight. The ratio may be fractional. IW and TW apply to both sides. Bytes leave in increasing lane order within each input beat. A route change or TLAST ends the current group. A partial output is padded with TKEEP and TSTRB deasserted.

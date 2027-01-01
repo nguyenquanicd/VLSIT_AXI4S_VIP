@@ -141,3 +141,7 @@ See [AXI4-Stream switch routing by TID and TDEST](spec/switch_stream_routes.md).
 ## AXI4-Stream TUSER width matching
 
 See [AXI4-Stream TUSER width matching](spec/user_width_matching.md). Runtime qualification remains NOT_RUN.
+
+## AXI4-Stream optional source sideband defaults
+
+See [AXI4-Stream defaults for optional source sidebands](spec/optional_sidebands.md). Runtime qualification remains NOT_RUN.

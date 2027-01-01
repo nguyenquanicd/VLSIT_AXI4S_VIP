@@ -84,8 +84,13 @@ endinterface
 // use the same rules for byte positions and metadata boundaries.
 package axi4s_packing_pkg;
   timeunit 1ns; timeprecision 1ps;
+  typedef struct packed {
+    bit keep,strb,last,id,dest,user;
+  } sideband_presence_t;
+
   class repacker #(int S=4,M=8,IW=8,TW=8,U=1,
-      bit PER_BYTE=0,COMPACT=1,DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0,int OUTPUT_USER_BITS=U);
+      bit PER_BYTE=0,COMPACT=1,DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0,int OUTPUT_USER_BITS=U,
+      sideband_presence_t INPUT_PRESENT='1,int unsigned NO_LAST_PERIOD=1);
     localparam int SU=U>0?(PER_BYTE?S:1)*U:1;
     localparam int MU=OUTPUT_USER_BITS>0?(PER_BYTE?M:1)*OUTPUT_USER_BITS:1;
     localparam int INPUT_FIELD=U>0?U:1;
@@ -105,7 +110,14 @@ package axi4s_packing_pkg;
       logic [MU-1:0] user;
       logic last;
     } beat_t;
+    typedef bit [IW+TW-1:0] route_t;
     lane_t pending[$];
+    local int unsigned packet_beats[route_t];
+
+    function void reset();
+      pending.delete();
+      packet_beats.delete();
+    endfunction
 
     function bit push(input logic [S*8-1:0] data,input logic [S-1:0] keep,strb,
         input logic [IW-1:0] id,input logic [TW-1:0] dest,
@@ -113,7 +125,22 @@ package axi4s_packing_pkg;
       lane_t lane;
       logic [INPUT_FIELD-1:0] beat_user;
       int start;
+      if(!INPUT_PRESENT.keep) keep='1;
+      if(!INPUT_PRESENT.strb) strb=keep;
+      if(!INPUT_PRESENT.id) id='0;
+      if(!INPUT_PRESENT.dest) dest='0;
+      if(!INPUT_PRESENT.user) user='0;
+      if(!INPUT_PRESENT.last) last=NO_LAST_PERIOD==1;
       if($isunknown({keep,strb,id,dest,last}) || (strb & ~keep)!==0) return 0;
+      if(!INPUT_PRESENT.last && NO_LAST_PERIOD>1) begin
+        route_t route;
+        int unsigned count;
+        route={id,dest};
+        count=packet_beats.exists(route)?packet_beats[route]:0;
+        last=count==NO_LAST_PERIOD-1;
+        if(last) packet_beats.delete(route);
+        else packet_beats[route]=count+1;
+      end
       start=pending.size();
       lane='0; lane.id=id; lane.dest=dest;
       beat_user=U>0?user[INPUT_FIELD-1:0]:'0;
@@ -173,7 +200,9 @@ module axi4s_width_adapter #(
     parameter bit PER_BYTE=0,COMPACT=1,
     parameter int CAPACITY=(SDW+MDW)/8,FLUSH_CYCLES=2,
     parameter bit DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0,
-    parameter int OUTPUT_USER_BITS=U
+    parameter int OUTPUT_USER_BITS=U,
+    parameter axi4s_packing_pkg::sideband_presence_t INPUT_PRESENT='1,
+    parameter int unsigned NO_LAST_PERIOD=1
   )(
     input logic clk,rst_n,
     input logic s_valid,s_last,output logic s_ready,
@@ -189,7 +218,7 @@ module axi4s_width_adapter #(
   timeunit 1ns; timeprecision 1ps;
   localparam int S=SDW/8,M=MDW/8;
   typedef axi4s_packing_pkg::repacker #(S,M,IW,TW,U,PER_BYTE,COMPACT,DROP_NULL,FOLD_LAST,
-                                        PRESERVE_BEATS,OUTPUT_USER_BITS) packing_t;
+                                        PRESERVE_BEATS,OUTPUT_USER_BITS,INPUT_PRESENT,NO_LAST_PERIOD) packing_t;
   packing_t packer_state=new();
   int unsigned age;
   initial if(SDW<8 || MDW<8 || SDW%8 || MDW%8 || IW<1 || TW<1 ||
@@ -200,7 +229,7 @@ module axi4s_width_adapter #(
     packing_t::beat_t next_beat;
     bit flush;
     if(rst_n!==1) begin
-      packer_state.pending.delete(); age=0;
+      packer_state.reset(); age=0;
       s_ready<=0; m_valid<=0; malformed<=0;
       m_data<='0; m_keep<='0; m_strb<='0;
       m_id<='0; m_dest<='0; m_user<='0; m_last<=0;
@@ -232,7 +261,9 @@ module axi4s_async_width_adapter #(
     parameter int CAPACITY=(SDW+MDW)/8,FLUSH_CYCLES=2,
     parameter int DEPTH=8,SYNC_STAGES=2,
     parameter bit DROP_NULL=0,FOLD_LAST=0,PRESERVE_BEATS=0,
-    parameter int OUTPUT_USER_BITS=U
+    parameter int OUTPUT_USER_BITS=U,
+    parameter axi4s_packing_pkg::sideband_presence_t INPUT_PRESENT='1,
+    parameter int unsigned NO_LAST_PERIOD=1
   )(
     input logic s_clk,s_rst_n,m_clk,m_rst_n,
     input logic s_valid,s_last,output wire s_ready,
@@ -279,7 +310,8 @@ module axi4s_async_width_adapter #(
   axi4s_width_adapter #(.SDW(SDW),.MDW(MDW),.IW(IW),.TW(TW),.U(U),
     .PER_BYTE(PER_BYTE),.COMPACT(COMPACT),.CAPACITY(CAPACITY),
     .FLUSH_CYCLES(FLUSH_CYCLES),.DROP_NULL(DROP_NULL),.FOLD_LAST(FOLD_LAST),
-    .PRESERVE_BEATS(PRESERVE_BEATS),.OUTPUT_USER_BITS(OUTPUT_USER_BITS)) repack(
+    .PRESERVE_BEATS(PRESERVE_BEATS),.OUTPUT_USER_BITS(OUTPUT_USER_BITS),
+    .INPUT_PRESENT(INPUT_PRESENT),.NO_LAST_PERIOD(NO_LAST_PERIOD)) repack(
     .clk(s_clk),.rst_n(s_link_rst_n),.s_valid,.s_last,.s_ready(accept_input),
     .s_data,.s_keep,.s_strb,.s_id,.s_dest,.s_user,
     .m_valid(packed_valid),.m_ready(packed_ready),.m_last(incoming.last),

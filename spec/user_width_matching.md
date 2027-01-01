@@ -8,7 +8,7 @@ Zero for `U` omits input USER and treats its one-bit placeholder as ignored. Zer
 
 For example, `axi4s_width_adapter #(.SDW(24),.MDW(40),.PER_BYTE(1),.U(2),.OUTPUT_USER_BITS(3))` takes six input USER bits and produces fifteen output USER bits. The 2-bit value 3 on an input lane becomes 3'b011 in the output lane that carries that byte. With a one-bit output field, it becomes 1'b1.
 
-The final positional parameter of `width_converter` is `OUTPUT_USER_BITS`. For example, `width_converter #(24,40,8,8,2,1,1,0,0,0,3)` has a six-bit USER field in its source item and a fifteen-bit USER field in its destination item.
+The `OUTPUT_USER_BITS` parameter follows `PRESERVE_BEATS` in `width_converter`. For example, `width_converter #(24,40,8,8,2,1,1,0,0,0,3)` has a six-bit USER field in its source item and a fifteen-bit USER field in its destination item.
 
 See [Arm AMBA AXI-Stream §2.9.2](https://documentation-service.arm.com/static/64819f1516f0f201aa6b963c#page=30).
 
